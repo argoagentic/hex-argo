@@ -59,7 +59,7 @@ def load_audio_config() -> dict | None:
     try:
         with open(audio_config_path(), "r", encoding="utf-8") as f:
             data = json.load(f)
-        if data.get("backend") not in ("winmm", "wasapi", "auto"):
+        if data.get("backend") not in ("winmm", "wasapi", "browser", "auto"):
             return None
         return data
     except Exception:  # noqa: BLE001
@@ -1007,6 +1007,9 @@ class Recorder:
         self.channels = 1
 
     def _run(self) -> None:
+        if self.backend == "browser":
+            self._run_browser()
+            return
         if self.backend == "wasapi":
             self._run_wasapi(use_preferences=True)
             if self._error is None or not self.allow_fallback:
@@ -1047,6 +1050,33 @@ class Recorder:
         self._run_wasapi(use_preferences=False)
         if self._error is not None:
             self._error = f"WinMM: {winmm_error}; WASAPI: {self._error}"
+
+    def _run_browser(self) -> None:
+        try:
+            from browser_audio import PORT, ensure_server
+
+            port = int(os.environ.get("HEX_BROWSER_PORT", str(PORT)))
+            hub, _ = ensure_server(port)
+            hub.begin()
+            self.used_backend = "browser"
+            self.used_device = None
+            self.rate = 48000
+            self.channels = 1
+            LOG.info("recording via browser page http://127.0.0.1:%d/", port)
+            while not self._stop.is_set():
+                time.sleep(0.02)
+            data, rate, last = hub.end()
+            if not data or (last and time.time() - last > 2.0):
+                self.used_backend = None
+                self._error = (f"no audio from browser. Open http://127.0.0.1:{port}/ in Edge or Chrome, "
+                               "click the microphone button, allow access and keep the tab open")
+                return
+            self.rate = rate
+            self.channels = 1
+            self._chunks = [data]
+        except Exception as exc:  # noqa: BLE001
+            self.used_backend = None
+            self._error = f"browser capture failed: {exc}"
 
     def _run_wasapi(self, use_preferences: bool = False) -> None:
         prefs = ((self.device, self.preferred_channels, self.preferred_rate) if use_preferences
@@ -1369,6 +1399,23 @@ LR_LOADFROMFILE = 0x0010
 IDI_APPLICATION = 32512
 MENU_OPEN_LOG = 1001
 MENU_EXIT = 1002
+MENU_BROWSER = 1003
+
+
+def open_browser_microphone(open_page: bool = True) -> str:
+    from browser_audio import PORT, ensure_server
+
+    port = int(os.environ.get("HEX_BROWSER_PORT", str(PORT)))
+    ensure_server(port)
+    url = f"http://127.0.0.1:{port}/"
+    if open_page:
+        try:
+            import webbrowser
+
+            webbrowser.open(url)
+        except Exception:  # noqa: BLE001
+            pass
+    return url
 
 
 def read_endpoint_once(path: Path) -> dict | None:
@@ -1473,6 +1520,10 @@ class TrayApp:
         if getattr(self.args, "backend", None) == "wasapi":
             warm_wasapi_helper(getattr(self.args, "device", None), getattr(self.args, "audio_channels", None),
                                getattr(self.args, "audio_rate", None))
+        if getattr(self.args, "backend", None) == "browser":
+            open_now = not getattr(self.args, "no_browser_open", False)
+            url = open_browser_microphone(open_now)
+            LOG.info("browser microphone page %s: %s", "opened" if open_now else "ready", url)
         LOG.info("tray icon installed")
         self.poll()
 
@@ -1625,6 +1676,7 @@ class TrayApp:
         if not menu:
             return
         try:
+            user32.AppendMenuW(menu, 0, MENU_BROWSER, "Микрофон в браузере")
             user32.AppendMenuW(menu, 0, MENU_OPEN_LOG, "Открыть лог")
             user32.AppendMenuW(menu, 0x800, 0, None)  # MF_SEPARATOR
             user32.AppendMenuW(menu, 0, MENU_EXIT, "Выход")
@@ -1636,7 +1688,12 @@ class TrayApp:
             user32.PostMessageW(self.hwnd, WM_NULL, 0, 0)
         finally:
             user32.DestroyMenu(menu)
-        if cmd == MENU_OPEN_LOG:
+        if cmd == MENU_BROWSER:
+            try:
+                open_browser_microphone()
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("could not open browser microphone page: %s", exc)
+        elif cmd == MENU_OPEN_LOG:
             try:
                 os.startfile(str(self.log_path))
             except Exception as exc:  # noqa: BLE001
@@ -1803,6 +1860,11 @@ def run_configure_audio(args: argparse.Namespace) -> int:
     detail = f"WinMM: {winmm_error}; WASAPI: " + (wasapi_attempts[-1] if wasapi_attempts else "no working format")
     print(f"Audio configuration failed: {detail}")
     print("  If DION is running, exit DION completely and run install.cmd again.")
+    print("  Direct capture is blocked; saving browser microphone backend.")
+    browser_config = {"backend": "browser", "device": None, "channels": 1, "rate": 48000,
+                      "driver": "Browser (getUserMedia)"}
+    save_audio_config(browser_config)
+    print("  Open http://127.0.0.1:47801/ in Edge or Chrome, allow the microphone and keep the tab open.")
     for line in attempts[-8:]:
         print(f"  {line}")
     LOG.error("audio configuration failed: %s", detail)
@@ -1835,14 +1897,15 @@ def main() -> int:
                         help="audio input device index (see --list-devices; default: system microphone)")
     parser.add_argument("--channels", type=int, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--rate", type=int, default=None, help=argparse.SUPPRESS)
-    parser.add_argument("--backend", choices=["auto", "winmm", "wasapi"], default=os.environ.get("HEX_AUDIO_BACKEND"),
-                        help="audio capture backend: auto falls back to WASAPI when WinMM fails")
+    parser.add_argument("--backend", choices=["auto", "winmm", "wasapi", "browser"], default=os.environ.get("HEX_AUDIO_BACKEND"),
+                        help="audio capture backend: auto falls back to WASAPI, browser uses the local page on 127.0.0.1")
     parser.add_argument("--no-paste", action="store_true", help="leave the transcript on the clipboard only")
     parser.add_argument("--wait", type=float, default=60.0, help="seconds to wait for the container endpoint")
     parser.add_argument("--log", default=None)
     parser.add_argument("--text-model", default=os.environ.get("HEX_TEXT_MODEL"),
                         help="folder with the local sage-fredt5 ONNX int8 text model")
     parser.add_argument("--no-fix", action="store_true", help="disable the selection Fix popup")
+    parser.add_argument("--no-browser-open", action="store_true", help=argparse.SUPPRESS)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--wav", help="send an existing WAV file instead of listening")
     mode.add_argument("--check", action="store_true", help="check the container API and exit")

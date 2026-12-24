@@ -45,7 +45,7 @@ You can also check the container manually:
 
 The Docker container is named `hex-argo`, uses volume `hex-argo-data`, and exposes the API on `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet. The container has restart policy `unless-stopped`, so Docker Desktop starts it again after reboot.
 
-The Windows bridge uses `onnxruntime` only for text correction and `sounddevice` (PortAudio WASAPI) as the modern audio capture fallback. Dictation first tries WinMM (`waveIn`). If the driver rejects it, for example Realtek/Intel SST returns error 11, the bridge automatically switches to WASAPI and converts the recording to 16 kHz mono. Use `--backend auto|winmm|wasapi` to choose the backend and `windows\check-microphone.cmd` to see whether the old WinMM or new WASAPI path is used. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
+The Windows bridge uses `onnxruntime` only for text correction and `sounddevice` (PortAudio WASAPI) as the modern audio capture fallback. Dictation first tries WinMM (`waveIn`). If the driver rejects it, for example Realtek/Intel SST returns error 11, the bridge automatically switches to WASAPI and converts the recording to 16 kHz mono. Use `--backend auto|winmm|wasapi|browser` to choose the backend and `windows\check-microphone.cmd` to see whether the old WinMM or new WASAPI path is used. If corporate policy permits microphone capture only for the browser (and DION), the installer saves the browser backend: choose «Микрофон в браузере» in the tray menu or open `http://127.0.0.1:47801/` in Edge/Chrome, allow the microphone once and keep the tab open (it can be minimized). Audio goes only to `127.0.0.1`. If DION is running, exit it completely: it may hold the microphone exclusively. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
 
 ## Android and iOS
 
@@ -114,7 +114,9 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 Контейнер использует CPU для распознавания. Контейнер Docker не имеет прямого доступа к микрофону Windows. Поэтому мост записывает звук на Windows.
 
-Мост сначала пробует старый WinMM (`waveIn`). Если драйвер возвращает ошибку (например, Realtek/Intel SST — код 11), мост переключается на современный WASAPI через `sounddevice` и приводит запись к 16 кГц моно. Ключ `--backend auto|winmm|wasapi` выбирает способ записи, а `windows\check-microphone.cmd` показывает, какой путь сработал: WinMM или WASAPI. Установщик сам проверяет микрофон и сообщает, используется старый или новый драйвер.
+Мост сначала пробует старый WinMM (`waveIn`). Если драйвер возвращает ошибку (например, Realtek/Intel SST — код 11), мост переключается на современный WASAPI через `sounddevice` и приводит запись к 16 кГц моно. Ключ `--backend auto|winmm|wasapi|browser` выбирает способ записи, а `windows\check-microphone.cmd` показывает, какой путь сработал: WinMM или WASAPI. Установщик сам проверяет микрофон и сообщает, используется старый или новый драйвер.
+
+Если корпоративная политика разрешает микрофон только браузеру и DION, установщик сохраняет браузерный backend. Нажмите в трее «Микрофон в браузере» или откройте `http://127.0.0.1:47801/` в Edge/Chrome, разрешите микрофон один раз и оставьте вкладку открытой (можно свернуть). Страница шлёт PCM только на `127.0.0.1`, мост приводит его к 16 кГц моно и отправляет в контейнер. Если запущен DION, полностью закройте его: он может занимать микрофон монопольно.
 
 Windows не позволяет добавить свой пункт в контекстное меню чужих программ. Поэтому мост показывает отдельную всплывающую кнопку после выделения мышью. Некоторые программы не отдают выделенный текст через буфер обмена: в них кнопка не появится.
 
