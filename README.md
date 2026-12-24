@@ -4,6 +4,12 @@ This is a fork of the [anomalyco/hex](https://github.com/anomalyco/hex/) project
 
 The fork gives you local speech dictation and local Russian text correction on Windows. Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container. A Python bridge on Windows records your voice, inserts the transcript, and shows a popup `Исправить` / `Fix spelling` button when you select text.
 
+## Requirements
+
+- Windows 10 or 11.
+- Docker Desktop with Linux containers.
+- Python 3 with `pythonw.exe` in `PATH`. The installer adds the `onnxruntime` package for the local text correction model.
+
 ## Quick start for Windows (3 steps)
 
 1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, and installs the local ONNX Runtime package if it is missing.
@@ -56,6 +62,12 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 Это форк проекта [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 Форк даёт локальную диктовку и локальную проверку русского текста на Windows. Hex 3.9.1 и модель GigaAM v4 работают в лёгком Docker-контейнере. Python-мост на Windows записывает голос, вставляет текст и показывает всплывающую кнопку `Исправить` при выделении текста.
+
+## Требования
+
+- Windows 10 или 11.
+- Docker Desktop с Linux-контейнерами.
+- Python 3 с `pythonw.exe` в `PATH`. Установщик добавляет пакет `onnxruntime` для локальной модели проверки текста.
 
 ## Быстрый старт для Windows (3 шага)
 
