@@ -638,11 +638,13 @@ class Recorder:
         self._stop = threading.Event()
         self._chunks: list[bytes] = []
         self._error: str | None = None
+        self.attempts: list[str] = []
 
     def start(self) -> None:
         self._stop.clear()
         self._chunks = []
         self._error = None
+        self.attempts = []
         self.used_backend = None
         self.used_device = None
         self.rate = 16_000
@@ -794,7 +796,7 @@ class Recorder:
                                     self._chunks.append(bytes(indata))
 
                             stream = sd.RawInputStream(samplerate=rate, channels=channels, dtype="int16", device=int(index),
-                                                       blocksize=max(256, int(rate * 0.05)), callback=callback)
+                                                       callback=callback)
                             stream.start()
                             self.rate = rate
                             self.channels = channels
@@ -815,7 +817,10 @@ class Recorder:
                                     pass
                             return
                         except Exception as exc:  # noqa: BLE001
-                            errors.append(f"device={index} channels={channels} rate={rate}: {exc}")
+                            line = f"device={index} channels={channels} rate={rate}: {str(exc).splitlines()[0]}"
+                            errors.append(line)
+                            self.attempts = list(errors)
+                            LOG.info("WASAPI attempt failed: %s", line)
                             if stream is not None:
                                 try:
                                     stream.stop()
@@ -1524,12 +1529,15 @@ def run_configure_audio(args: argparse.Namespace) -> int:
     if error or not pcm:
         detail = error or "no audio data"
         print(f"Audio configuration failed: {detail}")
+        for line in getattr(recorder, "attempts", [])[-8:]:
+            print(f"  {line}")
         LOG.error("audio configuration failed: %s", detail)
         diag_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey"
         try:
             diag_dir.mkdir(parents=True, exist_ok=True)
             (diag_dir / "audio-diagnostics.txt").write_text(
-                format_input_devices() + "\n\n" + detail + "\n", encoding="utf-8")
+                format_input_devices() + "\n\n" + detail + "\n\nAttempts:\n" +
+                "\n".join(getattr(recorder, "attempts", [])) + "\n", encoding="utf-8")
             print(f"Diagnostics saved to {diag_dir / 'audio-diagnostics.txt'}")
         except Exception:  # noqa: BLE001
             pass
