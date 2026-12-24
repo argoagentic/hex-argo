@@ -953,6 +953,16 @@ class Recorder:
         self._thread = threading.Thread(target=self._run, name="hex-recorder", daemon=True)
         self._thread.start()
 
+    def wait_ready(self, timeout: float = 6.0) -> bool:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.used_backend is not None or self._error is not None:
+                return True
+            if self._thread is None or not self._thread.is_alive():
+                return True
+            time.sleep(0.02)
+        return False
+
     def stop(self) -> tuple[bytes, str | None]:
         self._stop.set()
         if self._thread is not None:
@@ -1732,11 +1742,17 @@ def run_microphone(args: argparse.Namespace) -> int:
                         channels=getattr(args, "audio_channels", None),
                         allow_fallback=not getattr(args, "explicit_backend", False))
     recorder.start()
+    if not recorder.wait_ready(6.0):
+        recorder.stop()
+        print("microphone test failed: audio device did not open in time (check DION or another app using the microphone)")
+        LOG.error("microphone test failed: open timeout")
+        return 1
     time.sleep(1.2)
     pcm, error = recorder.stop()
-    if error:
-        print(f"microphone test failed: {error}")
-        LOG.error("microphone test failed: %s", error)
+    if error or not pcm:
+        detail = error or "no audio data captured (if DION is running, close it or use browser capture)"
+        print(f"microphone test failed: {detail}")
+        LOG.error("microphone test failed: %s", detail)
         return 1
     peak = _peak(pcm)
     backend = recorder.used_backend or args.backend
@@ -1753,6 +1769,7 @@ def run_configure_audio(args: argparse.Namespace) -> int:
     # 1. WinMM quick check.
     winmm = Recorder(None, backend="winmm", allow_fallback=False)
     winmm.start()
+    winmm.wait_ready(3.0)
     time.sleep(0.8)
     pcm, error = winmm.stop()
     attempts: list[str] = []
@@ -1785,6 +1802,7 @@ def run_configure_audio(args: argparse.Namespace) -> int:
         return 0
     detail = f"WinMM: {winmm_error}; WASAPI: " + (wasapi_attempts[-1] if wasapi_attempts else "no working format")
     print(f"Audio configuration failed: {detail}")
+    print("  If DION is running, exit DION completely and run install.cmd again.")
     for line in attempts[-8:]:
         print(f"  {line}")
     LOG.error("audio configuration failed: %s", detail)
