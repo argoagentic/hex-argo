@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import queue
+import subprocess
 import sys
 import threading
 import time
@@ -617,6 +618,306 @@ def to_16k_mono(pcm: bytes, rate: int, channels: int) -> bytes:
     return out.tobytes()
 
 
+def _wasapi_candidates(sd, device: int | None, preferred_channels: int | None, preferred_rate: int | None):
+    hostapis = sd.query_hostapis()
+    devices = sd.query_devices()
+    wasapi = next((i for i, h in enumerate(hostapis) if "WASAPI" in str(h.get("name", "")).upper()), None)
+    if wasapi is None:
+        return []
+    api = hostapis[wasapi]
+    inputs = [int(d) for d in api.get("devices", [])
+              if 0 <= int(d) < len(devices) and int(devices[int(d)].get("max_input_channels", 0)) > 0]
+    if not inputs:
+        return []
+    default = api.get("default_input_device", -1)
+    ordered: list[int] = []
+    if default is not None and int(default) in inputs:
+        ordered.append(int(default))
+    ordered.extend(d for d in inputs if d not in ordered)
+    if device is not None and int(device) in inputs:
+        ordered = [int(device)] + [d for d in ordered if d != int(device)]
+    candidates = []
+    for index in ordered:
+        info = devices[index]
+        max_channels = max(1, int(info.get("max_input_channels", 1)))
+        default_rate = int(float(info.get("default_samplerate", 48000)))
+        rates: list[int] = []
+        if preferred_rate:
+            rates.append(int(preferred_rate))
+        for r in (default_rate, 48000, 44100, 32000, 16000):
+            if r not in rates:
+                rates.append(r)
+        channels_list: list[int] = []
+        if preferred_channels:
+            channels_list.append(int(preferred_channels))
+        for c in (max_channels, 4, 2, 1):
+            if 1 <= c <= max_channels and c not in channels_list:
+                channels_list.append(c)
+        for rate in rates:
+            for channels in channels_list:
+                candidates.append((int(index), channels, rate, str(info.get("name", ""))))
+    return candidates
+
+
+def probe_wasapi_main(device: int | None = None, preferred_channels: int | None = None,
+                      preferred_rate: int | None = None) -> tuple[dict | None, bytes, list[str]]:
+    """Probe WASAPI in the current (main) thread, matching the standalone browser-like check."""
+    try:
+        import sounddevice as sd
+    except Exception as exc:  # noqa: BLE001
+        return None, b"", [f"sounddevice is not installed ({exc})"]
+    candidates = _wasapi_candidates(sd, device, preferred_channels, preferred_rate)
+    attempts: list[str] = []
+    if not candidates:
+        return None, b"", ["no WASAPI input device found"]
+    for dev, channels, rate, name in candidates:
+        stream = None
+        chunks: list[bytes] = []
+        try:
+            def callback(indata, frames, time_info, status) -> None:  # noqa: ANN001
+                if frames:
+                    chunks.append(bytes(indata))
+
+            stream = sd.RawInputStream(samplerate=rate, channels=channels, dtype="int16", device=dev, callback=callback)
+            stream.start()
+            time.sleep(0.15)
+            stream.stop()
+            stream.close()
+            data = b"".join(chunks)
+            if data:
+                LOG.info("WASAPI main probe OK device=%s channels=%d rate=%d (%s)", dev, channels, rate, name)
+                return {"backend": "wasapi", "device": dev, "channels": channels, "rate": rate,
+                        "driver": "WASAPI (new)", "name": name}, data, attempts
+            attempts.append(f"device={dev} channels={channels} rate={rate}: no audio data")
+        except Exception as exc:  # noqa: BLE001
+            line = f"device={dev} channels={channels} rate={rate}: {str(exc).splitlines()[0]}"
+            attempts.append(line)
+            LOG.info("WASAPI main probe failed: %s", line)
+            if stream is not None:
+                try:
+                    stream.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    stream.close()
+                except Exception:  # noqa: BLE001
+                    pass
+    return None, b"", attempts
+
+
+def run_wasapi_helper(args: argparse.Namespace) -> int:
+    """Child process: capture WASAPI in its main thread on start/stop commands and stream PCM16 to stdout."""
+    try:
+        import sounddevice as sd
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"FAILED sounddevice is not installed ({exc})\n")
+        sys.stderr.flush()
+        return 1
+    while True:
+        line = sys.stdin.readline()
+        if not line:
+            return 0
+        command = line.strip()
+        if command in ("", "quit"):
+            return 0
+        if command != "start":
+            continue
+        stream = None
+        chosen = None
+        errors: list[str] = []
+        for dev, channels, rate, name in _wasapi_candidates(sd, args.device, args.channels, args.rate):
+            try:
+                def callback(indata, frames, time_info, status) -> None:  # noqa: ANN001
+                    if frames:
+                        os.write(1, bytes(indata))
+
+                stream = sd.RawInputStream(samplerate=rate, channels=channels, dtype="int16", device=dev, callback=callback)
+                stream.start()
+                chosen = {"device": dev, "channels": channels, "rate": rate, "name": name}
+                break
+            except Exception as exc:  # noqa: BLE001
+                msg = f"device={dev} channels={channels} rate={rate}: {str(exc).splitlines()[0]}"
+                errors.append(msg)
+                sys.stderr.write("ATTEMPT " + msg + "\n")
+                sys.stderr.flush()
+                if stream is not None:
+                    try:
+                        stream.stop()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        stream.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    stream = None
+        if stream is None or chosen is None:
+            sys.stderr.write("FAILED WASAPI open failed: " + (errors[-1] if errors else "no working format") + "\n")
+            sys.stderr.flush()
+            continue
+        sys.stderr.write("CONFIG " + json.dumps(chosen) + "\n")
+        sys.stderr.write("READY\n")
+        sys.stderr.flush()
+        command = "stop"
+        while True:
+            line = sys.stdin.readline()
+            if not line:
+                command = "quit"
+                break
+            command = line.strip()
+            if command in ("stop", "quit"):
+                break
+        try:
+            stream.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            stream.close()
+        except Exception:  # noqa: BLE001
+            pass
+        sys.stderr.write("STOPPED\n")
+        sys.stderr.flush()
+        if command == "quit":
+            return 0
+
+
+class WasapiClient:
+    """Persistent helper process so WASAPI startup does not delay the start of dictation."""
+
+    def __init__(self, prefs: tuple[int | None, int | None, int | None]):
+        self.prefs = prefs
+        cmd = [sys.executable, str(Path(__file__).resolve()), "--wasapi-helper"]
+        if prefs[0] is not None:
+            cmd += ["--device", str(prefs[0])]
+        if prefs[1] is not None:
+            cmd += ["--channels", str(prefs[1])]
+        if prefs[2] is not None:
+            cmd += ["--rate", str(prefs[2])]
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     creationflags=flags)
+        self.capturing = False
+        self.chunks: list[bytes] = []
+        self.config: dict = {}
+        self.error: str | None = None
+        self.ready = threading.Event()
+        self.stopped = threading.Event()
+        self.reader = threading.Thread(target=self._read_stdout, name="hex-wasapi-out", daemon=True)
+        self.stderr_reader = threading.Thread(target=self._read_stderr, name="hex-wasapi-err", daemon=True)
+        self.reader.start()
+        self.stderr_reader.start()
+
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
+    def _read_stdout(self) -> None:
+        while True:
+            chunk = self.proc.stdout.read(8192) if self.proc.stdout else b""
+            if not chunk:
+                break
+            if self.capturing:
+                self.chunks.append(chunk)
+
+    def _read_stderr(self) -> None:
+        if not self.proc.stderr:
+            return
+        for raw in iter(self.proc.stderr.readline, b""):
+            line = raw.decode("utf-8", "replace").strip()
+            if not line:
+                continue
+            if line.startswith("CONFIG "):
+                try:
+                    self.config.update(json.loads(line[7:]))
+                except Exception:  # noqa: BLE001
+                    pass
+            elif line == "READY":
+                self.ready.set()
+            elif line == "STOPPED":
+                self.stopped.set()
+            elif line.startswith("FAILED"):
+                self.error = line[7:].strip() if line.startswith("FAILED ") else line[6:].strip()
+                self.ready.set()
+                self.stopped.set()
+            elif line.startswith("ATTEMPT "):
+                LOG.info("WASAPI helper: %s", line[8:])
+
+    def start(self) -> tuple[dict | None, str | None]:
+        if not self.alive():
+            return None, "WASAPI helper is not running"
+        self.error = None
+        self.config = {}
+        self.ready.clear()
+        self.stopped.clear()
+        self.chunks = []
+        self.capturing = True
+        try:
+            self.proc.stdin.write(b"start\n")
+            self.proc.stdin.flush()
+        except Exception as exc:  # noqa: BLE001
+            self.capturing = False
+            return None, f"WASAPI helper write failed: {exc}"
+        if not self.ready.wait(timeout=5.0):
+            self.capturing = False
+            return None, "WASAPI helper start timeout"
+        if self.error:
+            self.capturing = False
+            return None, self.error
+        if not self.config:
+            self.capturing = False
+            return None, "WASAPI helper did not report config"
+        return self.config, None
+
+    def stop(self) -> tuple[bytes, str | None]:
+        try:
+            if self.alive():
+                self.proc.stdin.write(b"stop\n")
+                self.proc.stdin.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        self.stopped.wait(timeout=2.0)
+        time.sleep(0.05)
+        self.capturing = False
+        data = b"".join(self.chunks)
+        self.chunks = []
+        return data, None
+
+    def close(self) -> None:
+        try:
+            if self.alive():
+                self.proc.stdin.write(b"quit\n")
+                self.proc.stdin.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.proc.wait(timeout=1.0)
+        except Exception:  # noqa: BLE001
+            try:
+                self.proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+_WASAPI_CLIENT: WasapiClient | None = None
+_WASAPI_CLIENT_LOCK = threading.Lock()
+
+
+def get_wasapi_client(prefs: tuple[int | None, int | None, int | None]) -> WasapiClient:
+    global _WASAPI_CLIENT
+    with _WASAPI_CLIENT_LOCK:
+        if _WASAPI_CLIENT is not None and _WASAPI_CLIENT.alive() and _WASAPI_CLIENT.prefs == prefs:
+            return _WASAPI_CLIENT
+        if _WASAPI_CLIENT is not None:
+            _WASAPI_CLIENT.close()
+        _WASAPI_CLIENT = WasapiClient(prefs)
+        return _WASAPI_CLIENT
+
+
+def warm_wasapi_helper(device: int | None, channels: int | None, rate: int | None) -> None:
+    try:
+        get_wasapi_client((device, channels, rate))
+    except Exception as exc:  # noqa: BLE001
+        LOG.info("could not prewarm WASAPI helper: %s", exc)
+
+
 class Recorder:
     """Records PCM16 with winmm and converts the result to 16 kHz mono."""
 
@@ -738,109 +1039,33 @@ class Recorder:
             self._error = f"WinMM: {winmm_error}; WASAPI: {self._error}"
 
     def _run_wasapi(self, use_preferences: bool = False) -> None:
-        com_initialized = False
+        prefs = ((self.device, self.preferred_channels, self.preferred_rate) if use_preferences
+                 else (None, None, None))
         try:
-            # PortAudio WASAPI needs COM initialized on the recording thread before PortAudio is used.
-            ctypes.windll.ole32.CoInitializeEx(None, 0)
-            com_initialized = True
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            try:
-                import sounddevice as sd
-            except Exception as exc:  # noqa: BLE001
-                self._error = f"sounddevice is not installed ({exc})"
+            client = get_wasapi_client(prefs)
+            config, error = client.start()
+            if error or not config:
+                self.used_backend = None
+                self._error = f"WASAPI helper failed: {error or 'no config'}"
+                self.attempts.append(self._error)
                 return
-            hostapis = sd.query_hostapis()
-            devices = sd.query_devices()
-            wasapi = next((i for i, h in enumerate(hostapis) if "WASAPI" in str(h.get("name", "")).upper()), None)
-            if wasapi is None:
-                self._error = "WASAPI host API not found"
-                return
-            api = hostapis[wasapi]
-            inputs = [int(d) for d in api.get("devices", [])
-                      if 0 <= int(d) < len(devices) and int(devices[int(d)].get("max_input_channels", 0)) > 0]
-            if not inputs:
-                self._error = "no WASAPI input device found"
-                return
-            default = api.get("default_input_device", -1)
-            ordered: list[int] = []
-            if default is not None and int(default) in inputs:
-                ordered.append(int(default))
-            ordered.extend(d for d in inputs if d not in ordered)
-            if use_preferences and self.device is not None and int(self.device) in inputs:
-                ordered = [int(self.device)] + [d for d in ordered if d != int(self.device)]
-            errors: list[str] = []
-            for index in ordered:
-                info = devices[index]
-                max_channels = max(1, int(info.get("max_input_channels", 1)))
-                default_rate = int(float(info.get("default_samplerate", 48000)))
-                rates: list[int] = []
-                if use_preferences and self.preferred_rate:
-                    rates.append(int(self.preferred_rate))
-                for r in (default_rate, 48000, 44100, 32000, 16000):
-                    if r not in rates:
-                        rates.append(r)
-                channels_list: list[int] = []
-                if use_preferences and self.preferred_channels:
-                    channels_list.append(int(self.preferred_channels))
-                for c in (max_channels, 4, 2, 1):
-                    if 1 <= c <= max_channels and c not in channels_list:
-                        channels_list.append(c)
-                for rate in rates:
-                    for channels in channels_list:
-                        stream = None
-                        try:
-                            def callback(indata, frames, time_info, status) -> None:  # noqa: ANN001
-                                if not self._stop.is_set() and frames:
-                                    self._chunks.append(bytes(indata))
-
-                            stream = sd.RawInputStream(samplerate=rate, channels=channels, dtype="int16", device=int(index),
-                                                       callback=callback)
-                            stream.start()
-                            self.rate = rate
-                            self.channels = channels
-                            self.used_backend = "wasapi"
-                            self.used_device = int(index)
-                            LOG.info("recording WASAPI device %s %d Hz %d ch (%s)", index, rate, channels, info.get("name", ""))
-                            try:
-                                while not self._stop.is_set():
-                                    time.sleep(0.02)
-                            finally:
-                                try:
-                                    stream.stop()
-                                except Exception:  # noqa: BLE001
-                                    pass
-                                try:
-                                    stream.close()
-                                except Exception:  # noqa: BLE001
-                                    pass
-                            return
-                        except Exception as exc:  # noqa: BLE001
-                            line = f"device={index} channels={channels} rate={rate}: {str(exc).splitlines()[0]}"
-                            errors.append(line)
-                            self.attempts = list(errors)
-                            LOG.info("WASAPI attempt failed: %s", line)
-                            if stream is not None:
-                                try:
-                                    stream.stop()
-                                except Exception:  # noqa: BLE001
-                                    pass
-                                try:
-                                    stream.close()
-                                except Exception:  # noqa: BLE001
-                                    pass
-            self.used_backend = None
-            self._error = "WASAPI open failed: " + (errors[-1] if errors else "no working format")
+            self.used_device = config.get("device")
+            self.channels = int(config.get("channels", 1))
+            self.rate = int(config.get("rate", 48000))
+            self.used_backend = "wasapi"
+            LOG.info("recording WASAPI helper device %s %d Hz %d ch (%s)", self.used_device, self.rate,
+                     self.channels, config.get("name", ""))
+            while not self._stop.is_set() and client.alive():
+                time.sleep(0.02)
+            data, stop_error = client.stop()
+            if data:
+                self._chunks = [data]
+            if not data and stop_error:
+                self.used_backend = None
+                self._error = stop_error
         except Exception as exc:  # noqa: BLE001
             self.used_backend = None
-            self._error = f"WASAPI open failed: {exc}"
-        finally:
-            if com_initialized:
-                try:
-                    ctypes.windll.ole32.CoUninitialize()
-                except Exception:  # noqa: BLE001
-                    pass
+            self._error = f"WASAPI helper failed: {exc}"
 
     def _run_winmm(self) -> None:
         handle = wintypes.HANDLE()
@@ -1235,6 +1460,9 @@ class TrayApp:
                 LOG.info("selection popup installed")
             else:
                 LOG.warning("mouse hook failed: %s", ctypes.get_last_error())
+        if getattr(self.args, "backend", None) == "wasapi":
+            warm_wasapi_helper(getattr(self.args, "device", None), getattr(self.args, "audio_channels", None),
+                               getattr(self.args, "audio_rate", None))
         LOG.info("tray icon installed")
         self.poll()
 
@@ -1522,42 +1750,53 @@ def run_configure_audio(args: argparse.Namespace) -> int:
     print("Input devices:")
     print(format_input_devices())
     print("Selecting audio backend and recording format...")
-    recorder = Recorder(None, backend="auto", allow_fallback=True)
-    recorder.start()
+    # 1. WinMM quick check.
+    winmm = Recorder(None, backend="winmm", allow_fallback=False)
+    winmm.start()
     time.sleep(0.8)
-    pcm, error = recorder.stop()
-    if error or not pcm:
-        detail = error or "no audio data"
-        print(f"Audio configuration failed: {detail}")
-        for line in getattr(recorder, "attempts", [])[-8:]:
-            print(f"  {line}")
-        LOG.error("audio configuration failed: %s", detail)
-        diag_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey"
-        try:
-            diag_dir.mkdir(parents=True, exist_ok=True)
-            (diag_dir / "audio-diagnostics.txt").write_text(
-                format_input_devices() + "\n\n" + detail + "\n\nAttempts:\n" +
-                "\n".join(getattr(recorder, "attempts", [])) + "\n", encoding="utf-8")
-            print(f"Diagnostics saved to {diag_dir / 'audio-diagnostics.txt'}")
-        except Exception:  # noqa: BLE001
-            pass
-        return 1
-    backend = recorder.used_backend or "auto"
-    driver = "WASAPI (new)" if backend == "wasapi" else "WinMM (old)"
-    config = {
-        "backend": backend,
-        "device": recorder.used_device,
-        "channels": recorder.channels,
-        "rate": recorder.rate,
-        "driver": driver,
-    }
-    save_audio_config(config)
-    peak = _peak(pcm)
-    print(f"Audio configured: backend={backend} [{driver}], device={recorder.used_device}, "
-          f"channels={recorder.channels}, rate={recorder.rate}, peak={peak}")
-    print(f"Saved: {audio_config_path()}")
-    LOG.info("audio configured: %s", config)
-    return 0
+    pcm, error = winmm.stop()
+    attempts: list[str] = []
+    if error is None and pcm:
+        config = {"backend": "winmm", "device": winmm.used_device, "channels": winmm.channels,
+                  "rate": winmm.rate, "driver": "WinMM (old)"}
+        save_audio_config(config)
+        print(f"Audio configured: backend=winmm [WinMM (old)], device={winmm.used_device}, "
+              f"channels={winmm.channels}, rate={winmm.rate}, peak={_peak(pcm)}")
+        print(f"Saved: {audio_config_path()}")
+        LOG.info("audio configured: %s", config)
+        return 0
+    if error:
+        attempts.append(f"WinMM: {error}")
+        print(f"WinMM unavailable: {error}")
+    # 2. WASAPI probe in the main thread (the same context as the standalone check).
+    if error:
+        winmm_error = error
+    else:
+        winmm_error = "WinMM returned no data"
+    config_wasapi, raw, wasapi_attempts = probe_wasapi_main()
+    attempts.extend(f"WASAPI(main): {line}" for line in wasapi_attempts)
+    if config_wasapi is not None and raw:
+        pcm16 = to_16k_mono(raw, int(config_wasapi["rate"]), int(config_wasapi["channels"]))
+        save_audio_config(config_wasapi)
+        print(f"Audio configured: backend=wasapi [WASAPI (new)], device={config_wasapi['device']}, "
+              f"channels={config_wasapi['channels']}, rate={config_wasapi['rate']}, peak={_peak(pcm16)}")
+        print(f"Saved: {audio_config_path()}")
+        LOG.info("audio configured: %s", config_wasapi)
+        return 0
+    detail = f"WinMM: {winmm_error}; WASAPI: " + (wasapi_attempts[-1] if wasapi_attempts else "no working format")
+    print(f"Audio configuration failed: {detail}")
+    for line in attempts[-8:]:
+        print(f"  {line}")
+    LOG.error("audio configuration failed: %s", detail)
+    diag_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey"
+    try:
+        diag_dir.mkdir(parents=True, exist_ok=True)
+        (diag_dir / "audio-diagnostics.txt").write_text(
+            format_input_devices() + "\n\n" + detail + "\n\nAttempts:\n" + "\n".join(attempts) + "\n", encoding="utf-8")
+        print(f"Diagnostics saved to {diag_dir / 'audio-diagnostics.txt'}")
+    except Exception:  # noqa: BLE001
+        pass
+    return 1
 
 
 def configure_logging(args: argparse.Namespace) -> None:
@@ -1576,6 +1815,8 @@ def main() -> int:
                         help="hold-to-talk key or chord, e.g. rctrl, ctrl+alt+space, f9")
     parser.add_argument("--device", type=int, default=None,
                         help="audio input device index (see --list-devices; default: system microphone)")
+    parser.add_argument("--channels", type=int, default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--rate", type=int, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--backend", choices=["auto", "winmm", "wasapi"], default=os.environ.get("HEX_AUDIO_BACKEND"),
                         help="audio capture backend: auto falls back to WASAPI when WinMM fails")
     parser.add_argument("--no-paste", action="store_true", help="leave the transcript on the clipboard only")
@@ -1590,8 +1831,11 @@ def main() -> int:
     mode.add_argument("--list-devices", action="store_true", help="list Windows audio input devices")
     mode.add_argument("--microphone", action="store_true", help="record a short microphone test and print the result")
     mode.add_argument("--configure-audio", action="store_true", help="probe audio devices and save audio-config.json")
+    parser.add_argument("--wasapi-helper", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prepare", action="store_true", help="with --check, also prepare the model")
     args = parser.parse_args()
+    if args.wasapi_helper:
+        return run_wasapi_helper(args)
     args.explicit_backend = args.backend is not None
     args.audio_rate = None
     args.audio_channels = None
