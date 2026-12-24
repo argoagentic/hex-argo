@@ -610,6 +610,7 @@ class HotkeyBridge:
         self.start_at = 0.0
         self.busy = False
         self.hook = None
+        self.passthrough = False
         self.wav_file = wav_file
         self.worker = threading.Thread(target=self._worker, name="hex-worker", daemon=True)
         self.worker.start()
@@ -619,11 +620,21 @@ class HotkeyBridge:
 
     def on_key(self, vk: int, down: bool) -> bool:
         """Handle one physical key event. Returns True to swallow it."""
+        # After a chord cancel we hold a synthetic Alt for the running app. Swallow the physical Alt up
+        # and let the synthetic key up through.
+        if self.passthrough and vk == self.trigger:
+            if not down:
+                self.passthrough = False
+                send_input((self.trigger, KEYEVENTF_KEYUP))
+            return True
         # Auto-repeat of our own trigger while recording.
         if down and self.active and vk == self.trigger:
             return True
         if not self.active:
             if down and vk == self.trigger and not self.busy and self._modifiers_held():
+                # Shift+Alt is Windows' own language switch. If Shift is already down, pass Alt through.
+                if self.is_modifier and any(key_down(v) for v in (0xA0, 0xA1)):
+                    return False
                 self.active = True
                 self.canceled = False
                 self.start_at = time.time()
@@ -639,6 +650,11 @@ class HotkeyBridge:
             self.active = False
             self.canceled = True
             self.queue.put(("stop", True))
+            if self.is_modifier and self.trigger in (0xA4, 0xA5):
+                # Let Alt+Shift, Alt+Tab and Alt+F4 reach the system after the chord cancelled dictation.
+                self.passthrough = True
+                send_input((self.trigger, 0))
+                LOG.info("chord passthrough: %s released to system", "left alt" if self.trigger == 0xA4 else "right alt")
             return False
         return False
 

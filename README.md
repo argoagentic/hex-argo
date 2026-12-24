@@ -7,16 +7,16 @@ The fork gives you local speech dictation and local Russian text correction on W
 ## Requirements
 
 - Windows 10 or 11.
-- Docker Desktop with Linux containers.
-- Python 3 with `pythonw.exe` in `PATH`. The installer adds the `onnxruntime` package for the local text correction model.
+- Docker Desktop with Linux containers. Docker Compose is not required.
+- Python 3.10–3.14 x64 for local text correction. Python 3.15 and 32-bit Python are not supported by `onnxruntime` yet. The installer checks the Python version, tries to install Python 3.14.6 x64 and `onnxruntime`, and shows what to install if it cannot.
 
 ## Quick start for Windows (3 steps)
 
-1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, and installs the local ONNX Runtime package if it is missing.
+1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, starts the `hex-argo` container with `docker run` (no Docker Compose), creates `Hex Argo` shortcuts in the Start menu, Desktop and Startup, and enables Docker Desktop autostart. It checks the Python version and tries to install `onnxruntime`; if that fails, dictation still works and the script shows the required Python version. You can also pull the image manually:
    ```powershell
    docker pull ghcr.io/argoagentic/hex-argo:latest
    ```
-2. Start the bridge and dictate: run `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Hold the left `Alt` key, speak in Russian, and release the key. The bridge inserts the text into the active window. A tray icon shows the bridge status.
+2. Start the bridge and dictate: use the `Hex Argo` shortcut or run `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. The container and the app start automatically after reboot. Hold the left `Alt` key, speak in Russian, and release the key. The bridge inserts the text into the active window. A tray icon shows the bridge status. `Alt+Shift` switches the keyboard layout as usual; dictation is cancelled for that chord.
 3. Select text in any window, for example in a browser, Notepad, or Word. Click the popup `Fix spelling` / `Исправить` button. Check the original and corrected text, then click `Apply` / `Применить`. The corrected text replaces the selection only after confirmation.
 
 You can also check the container manually:
@@ -37,13 +37,13 @@ You can also check the container manually:
 ## Project structure
 
 - `docker/`: `Dockerfile`, `docker-compose.yml`, `entrypoint.sh`, `proxy.c`, `.dockerignore`.
-- `windows/`: `hex_hotkey.py`, `text_correct.py`, `text_fix_ui.py`, `start-hex-dictation.cmd`, `check-hex-dictation.cmd`, `hex.ico`, `sounds/`.
+- `windows/`: `hex_hotkey.py`, `text_correct.py`, `text_fix_ui.py`, `start-hex-dictation.cmd`, `check-hex-dictation.cmd`, `ensure-container.cmd`, `hex.ico`, `sounds/`.
 - `android/`, `ios/`: placeholders for future mobile apps.
 - `.github/workflows/publish-image.yml`: builds and publishes `ghcr.io/argoagentic/hex-argo:latest`.
 
 ## Docker details
 
-The compose project uses container `hex-argo`, volume `hex-argo-data`, and API address `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet.
+The Docker container is named `hex-argo`, uses volume `hex-argo-data`, and exposes the API on `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet. The container has restart policy `unless-stopped`, so Docker Desktop starts it again after reboot.
 
 The Windows bridge uses `onnxruntime` only for text correction. Dictation itself uses the Python standard library. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
 
@@ -66,16 +66,16 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 ## Требования
 
 - Windows 10 или 11.
-- Docker Desktop с Linux-контейнерами.
-- Python 3 с `pythonw.exe` в `PATH`. Установщик добавляет пакет `onnxruntime` для локальной модели проверки текста.
+- Docker Desktop с Linux-контейнерами. Docker Compose не нужен.
+- Python 3.10–3.14 x64 для локальной проверки текста. Python 3.15 и 32-битный Python пока не поддерживаются пакетом `onnxruntime`. Установщик проверяет версию Python, пробует установить Python 3.14.6 x64 и `onnxruntime`, а при неудаче пишет, какую версию нужно поставить.
 
 ## Быстрый старт для Windows (3 шага)
 
-1. Скачайте `hex-argo-windows.zip` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и запустите `install.cmd` из архива. Скрипт разворачивает файлы в `%UserProfile%\hex-argo`, скачивает Docker-образ и при необходимости устанавливает локальный пакет ONNX Runtime.
+1. Скачайте `hex-argo-windows.zip` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и запустите `install.cmd` из архива. Скрипт разворачивает файлы в `%UserProfile%\hex-argo`, скачивает Docker-образ, запускает контейнер `hex-argo` командой `docker run` без Docker Compose, создаёт ярлыки «Hex Argo» в меню «Пуск», на рабочем столе и в автозагрузке, включает автозапуск Docker Desktop. Он проверяет версию Python и пробует поставить `onnxruntime`; если не получается, диктовка работает, а скрипт пишет нужную версию Python. Скачать образ вручную:
    ```powershell
    docker pull ghcr.io/argoagentic/hex-argo:latest
    ```
-2. Запустите мост и продиктуйте: откройте `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Удерживайте левый `Alt`, говорите по-русски, отпустите клавишу. Мост вставит текст в активное окно. Значок в трее показывает состояние моста.
+2. Запустите мост и продиктуйте: через ярлык «Hex Argo» или `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Контейнер и приложение запускаются автоматически после перезагрузки. Удерживайте левый `Alt`, говорите по-русски, отпустите клавишу. Мост вставит текст в активное окно. Значок в трее показывает состояние моста. `Alt+Shift` переключает раскладку как обычно; диктовка для этого сочетания отменяется.
 3. Выделите текст в любом окне: в браузере, Блокноте или Word. Нажмите всплывающую кнопку `Исправить`. Проверьте исходный и исправленный текст и нажмите «Применить». Исправленный текст заменит выделение только после подтверждения.
 
 Проверка контейнера вручную:
@@ -102,7 +102,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ### Работа
 
-Запустите контейнер через Docker Compose или скачайте готовый образ командой `docker pull ghcr.io/argoagentic/hex-argo:latest`. При первом старте контейнер импортирует модель в volume `hex-argo-data`. После первого старта интернет не нужен.
+Запустите контейнер через `install.cmd` или командой `docker run` без Docker Compose. Готовый образ скачивается командой `docker pull ghcr.io/argoagentic/hex-argo:latest`. При первом старте контейнер импортирует модель в volume `hex-argo-data`. После первого старта интернет не нужен. Политика перезапуска `unless-stopped` поднимает контейнер после перезагрузки.
 
 Запустите мост через `start-hex-dictation.cmd`. Скрипт запускает мост без окна консоли. Мост показывает значок в трее.
 
