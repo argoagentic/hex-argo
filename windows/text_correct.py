@@ -177,6 +177,33 @@ class TextCorrector:
             dec_input = np.array([[nxt]], dtype=np.int64)
         return tok.decode(out_ids)
 
+    @staticmethod
+    def _chunk_line(line: str, limit: int = 700) -> list[str]:
+        if len(line) <= limit:
+            return [line]
+        pieces = re.split(r"(?<=[.!?…])\s+", line)
+        chunks: list[str] = []
+        current = ""
+        for piece in pieces:
+            words = piece.split(" ") if len(piece) > limit else [piece]
+            for word in words:
+                while len(word) > limit:
+                    if current:
+                        chunks.append(current)
+                        current = ""
+                    chunks.append(word[:limit])
+                    word = word[limit:]
+                if not current:
+                    current = word
+                elif len(current) + 1 + len(word) <= limit:
+                    current += " " + word
+                else:
+                    chunks.append(current)
+                    current = word
+        if current:
+            chunks.append(current)
+        return chunks
+
     def correct(self, text: str) -> str:
         if not text or not text.strip():
             return text
@@ -185,15 +212,15 @@ class TextCorrector:
             core = text.strip()
             leading = text[: len(text) - len(text.lstrip())]
             trailing = text[len(text.rstrip()):]
-            if len(core) > 900:
-                parts = []
-                for line in core.splitlines():
-                    line = line.strip()
-                    if line:
-                        parts.append(self._run_chunk(line) if len(line) <= 900 else self._run_chunk(line[:900]))
-                result = "\n".join(parts)
-            else:
-                result = self._run_chunk(core)
+            parts: list[str] = []
+            for line in core.splitlines():
+                stripped = line.strip()
+                if not stripped:
+                    parts.append("")
+                    continue
+                for chunk in self._chunk_line(stripped):
+                    parts.append(self._run_chunk(chunk))
+            result = "\n".join(parts)
             return leading + result.strip() + trailing
 
 

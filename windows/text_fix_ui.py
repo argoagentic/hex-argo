@@ -118,11 +118,14 @@ class FixUI:
         def viewer(text: str, height: int) -> None:
             frame = tk.Frame(top, bg="#ffffff", highlightbackground="#d4d4d8", highlightthickness=1)
             frame.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+            scroll = tk.Scrollbar(frame)
+            scroll.pack(side="right", fill="y")
             box = tk.Text(frame, wrap="word", font=("Segoe UI", 10), bg="#ffffff", fg="#18181b", relief="flat",
-                          height=height, padx=8, pady=6)
+                          height=height, padx=8, pady=6, yscrollcommand=scroll.set)
+            scroll.configure(command=box.yview)
             box.insert("1.0", text)
             box.configure(state="disabled")
-            box.pack(fill="both", expand=True)
+            box.pack(side="left", fill="both", expand=True)
 
         label("Исходный текст")
         viewer(original, 4)
