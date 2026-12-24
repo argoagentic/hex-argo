@@ -45,7 +45,7 @@ You can also check the container manually:
 
 The Docker container is named `hex-argo`, uses volume `hex-argo-data`, and exposes the API on `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet. The container has restart policy `unless-stopped`, so Docker Desktop starts it again after reboot.
 
-The Windows bridge uses `onnxruntime` only for text correction. Dictation itself uses the Python standard library. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
+The Windows bridge uses `onnxruntime` only for text correction and `sounddevice` (PortAudio WASAPI) as the modern audio capture fallback. Dictation first tries WinMM (`waveIn`). If the driver rejects it, for example Realtek/Intel SST returns error 11, the bridge automatically switches to WASAPI and converts the recording to 16 kHz mono. Use `--backend auto|winmm|wasapi` to choose the backend and `windows\check-microphone.cmd` to see whether the old WinMM or new WASAPI path is used. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
 
 ## Android and iOS
 
@@ -67,7 +67,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 - Windows 10 или 11.
 - Docker Desktop с Linux-контейнерами. Docker Compose не нужен.
-- Python 3.10–3.14 x64 для локальной проверки текста. Python 3.15 и 32-битный Python пока не поддерживаются пакетом `onnxruntime`. Установщик проверяет версию Python, пробует установить Python 3.14.6 x64 и `onnxruntime`, а при неудаче пишет, какую версию нужно поставить.
+- Python 3.10–3.14 x64 для локальной проверки текста и WASAPI-захвата. Python 3.15 и 32-битный Python пока не поддерживаются пакетом `onnxruntime`. Установщик проверяет версию Python, пробует установить Python 3.14.6 x64, `onnxruntime` и `sounddevice`, а при неудаче пишет, какую версию нужно поставить.
 
 ## Быстрый старт для Windows (3 шага)
 
@@ -113,6 +113,8 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 ### Ограничения
 
 Контейнер использует CPU для распознавания. Контейнер Docker не имеет прямого доступа к микрофону Windows. Поэтому мост записывает звук на Windows.
+
+Мост сначала пробует старый WinMM (`waveIn`). Если драйвер возвращает ошибку (например, Realtek/Intel SST — код 11), мост переключается на современный WASAPI через `sounddevice` и приводит запись к 16 кГц моно. Ключ `--backend auto|winmm|wasapi` выбирает способ записи, а `windows\check-microphone.cmd` показывает, какой путь сработал: WinMM или WASAPI. Установщик сам проверяет микрофон и сообщает, используется старый или новый драйвер.
 
 Windows не позволяет добавить свой пункт в контекстное меню чужих программ. Поэтому мост показывает отдельную всплывающую кнопку после выделения мышью. Некоторые программы не отдают выделенный текст через буфер обмена: в них кнопка не появится.
 

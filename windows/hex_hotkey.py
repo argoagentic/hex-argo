@@ -511,11 +511,51 @@ def list_input_devices() -> list[dict]:
     return devices
 
 
+def list_wasapi_devices() -> list[dict]:
+    try:
+        import sounddevice as sd
+    except Exception:  # noqa: BLE001
+        return []
+    result = []
+    try:
+        hostapis = sd.query_hostapis()
+        devices = sd.query_devices()
+    except Exception:  # noqa: BLE001
+        return []
+    for api_index, api in enumerate(hostapis):
+        name = str(api.get("name", ""))
+        if "WASAPI" not in name.upper():
+            continue
+        default = api.get("default_input_device", -1)
+        for index in api.get("devices", []):
+            info = devices[index]
+            if int(info.get("max_input_channels", 0)) <= 0:
+                continue
+            result.append({
+                "index": index,
+                "name": info.get("name", ""),
+                "channels": int(info.get("max_input_channels", 0)),
+                "rate": int(float(info.get("default_samplerate", 48000))),
+                "default": index == default,
+            })
+    return result
+
+
 def format_input_devices() -> str:
+    lines = ["WinMM input devices:"]
     devices = list_input_devices()
     if not devices:
-        return "No audio input devices found"
-    return "\n".join(f"{d['index']}: {d['name']} ({d['channels']} ch)" for d in devices)
+        lines.append("  none")
+    for d in devices:
+        lines.append(f"  {d['index']}: {d['name']} ({d['channels']} ch)")
+    lines.append("WASAPI input devices (sounddevice/PortAudio):")
+    wasapi = list_wasapi_devices()
+    if not wasapi:
+        lines.append("  none (install sounddevice to enable WASAPI fallback)")
+    for d in wasapi:
+        mark = " default" if d["default"] else ""
+        lines.append(f"  {d['index']}: {d['name']} ({d['channels']} ch, {d['rate']} Hz{mark})")
+    return "\n".join(lines)
 
 
 def to_16k_mono(pcm: bytes, rate: int, channels: int) -> bytes:
@@ -548,10 +588,12 @@ def to_16k_mono(pcm: bytes, rate: int, channels: int) -> bytes:
 class Recorder:
     """Records PCM16 with winmm and converts the result to 16 kHz mono."""
 
-    def __init__(self, device: int | None = None, chunk_ms: int = 100, buffers: int = 16):
+    def __init__(self, device: int | None = None, chunk_ms: int = 100, buffers: int = 16, backend: str = "auto"):
         self.device = device
         self.chunk_ms = chunk_ms
         self.buffer_count = buffers
+        self.backend = backend
+        self.used_backend: str | None = None
         self.rate = 16_000
         self.channels = 1
         self._lock = threading.Lock()
@@ -564,6 +606,7 @@ class Recorder:
         self._stop.clear()
         self._chunks = []
         self._error = None
+        self.used_backend = None
         self.rate = 16_000
         self.channels = 1
         self._thread = threading.Thread(target=self._run, name="hex-recorder", daemon=True)
@@ -604,11 +647,102 @@ class Recorder:
                        f"enable an input device in Windows Sound settings, or pass --device with a device from --list-devices")
 
     def _run(self) -> None:
+        if self.backend == "wasapi":
+            self._run_wasapi()
+            return
+        self._run_winmm()
+        if self._error is None:
+            return
+        if self.backend == "winmm":
+            return
+        winmm_error = self._error
+        LOG.info("WinMM capture unavailable (%s); trying WASAPI", winmm_error)
+        self._chunks = []
+        self._error = None
+        self.rate = 16_000
+        self.channels = 1
+        self._run_wasapi()
+        if self._error is not None:
+            self._error = f"WinMM: {winmm_error}; WASAPI: {self._error}"
+
+    def _run_wasapi(self) -> None:
+        try:
+            import sounddevice as sd
+        except Exception as exc:  # noqa: BLE001
+            self._error = f"sounddevice is not installed ({exc})"
+            return
+        com_initialized = False
+        try:
+            # PortAudio WASAPI needs COM initialized on the recording thread.
+            ctypes.windll.ole32.CoInitializeEx(None, 0)
+            com_initialized = True
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            hostapis = sd.query_hostapis()
+            devices = sd.query_devices()
+            wasapi = next((i for i, h in enumerate(hostapis) if "WASAPI" in str(h.get("name", "")).upper()), None)
+            if wasapi is None:
+                self._error = "WASAPI host API not found"
+                return
+            index = hostapis[wasapi].get("default_input_device", -1)
+            if index is None or int(index) < 0:
+                candidates = [d for d in hostapis[wasapi].get("devices", []) if int(devices[d].get("max_input_channels", 0)) > 0]
+                if not candidates:
+                    self._error = "no WASAPI input device found"
+                    return
+                index = candidates[0]
+            info = devices[index]
+            rate = int(float(info.get("default_samplerate", 48000)))
+            channels = min(2, max(1, int(info.get("max_input_channels", 1))))
+            if self.device is not None:
+                # Reuse a matching WASAPI device when its PortAudio index is given directly.
+                if 0 <= self.device < len(devices) and devices[self.device].get("hostapi") == wasapi:
+                    index = self.device
+                    info = devices[index]
+                    rate = int(float(info.get("default_samplerate", rate)))
+                    channels = min(2, max(1, int(info.get("max_input_channels", 1))))
+            self.rate = rate
+            self.channels = channels
+            self.used_backend = "wasapi"
+
+            def callback(indata, frames, time_info, status) -> None:  # noqa: ANN001
+                if not self._stop.is_set() and frames:
+                    self._chunks.append(bytes(indata))
+
+            stream = sd.RawInputStream(samplerate=rate, channels=channels, dtype="int16", device=int(index),
+                                       blocksize=max(256, int(rate * 0.05)), callback=callback)
+            try:
+                stream.start()
+                LOG.info("recording WASAPI device %s %d Hz %d ch (%s)", index, rate, channels, info.get("name", ""))
+                while not self._stop.is_set():
+                    time.sleep(0.02)
+            finally:
+                try:
+                    stream.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    stream.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception as exc:  # noqa: BLE001
+            self.used_backend = None
+            self._error = f"WASAPI open failed: {exc}"
+        finally:
+            if com_initialized:
+                try:
+                    ctypes.windll.ole32.CoUninitialize()
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def _run_winmm(self) -> None:
         handle = wintypes.HANDLE()
         ok, error = self._open(handle)
         if not ok:
             self._error = error
             return
+        self.used_backend = "winmm"
         chunk_bytes = self.rate * self.channels * 2 * self.chunk_ms // 1000
         raws = [ctypes.create_string_buffer(chunk_bytes) for _ in range(self.buffer_count)]
         headers = [
@@ -679,10 +813,11 @@ def pcm_to_wav(pcm: bytes) -> bytes:
 
 class HotkeyBridge:
     def __init__(self, endpoint: dict, hotkey: str, device: int | None, paste: bool = True,
-                 wav_file: Path | None = None):
+                 wav_file: Path | None = None, backend: str = "auto"):
         self.endpoint = endpoint
         self.modifiers, self.trigger, self.is_modifier = parse_hotkey(hotkey)
         self.device = device
+        self.backend = backend
         self.paste = paste
         self.queue: queue.Queue = queue.Queue()
         self.recorder: Recorder | None = None
@@ -750,7 +885,7 @@ class HotkeyBridge:
                         pass
                 LOG.info("recording... release the hotkey to finish")
                 play_capture_sound("start")
-                self.recorder = Recorder(self.device)
+                self.recorder = Recorder(self.device, backend=self.backend)
                 self.recorder.start()
             elif action == "stop":
                 self.busy = True
@@ -1111,7 +1246,8 @@ class TrayApp:
         self.endpoint = endpoint
         prepare_if_needed(endpoint)
         threading.Thread(target=lambda: _safe_prepare(endpoint), name="hex-prepare", daemon=True).start()
-        self.bridge = HotkeyBridge(endpoint, self.args.hotkey, self.args.device, paste=not self.args.no_paste)
+        self.bridge = HotkeyBridge(endpoint, self.args.hotkey, self.args.device, paste=not self.args.no_paste,
+                                   backend=getattr(self.args, "backend", "auto"))
 
         def callback(code: int, wparam: int, lparam: int) -> int:
             if code >= 0:
@@ -1242,7 +1378,7 @@ def run_list_devices() -> int:
 def run_microphone(args: argparse.Namespace) -> int:
     print("Input devices:")
     print(format_input_devices())
-    recorder = Recorder(args.device)
+    recorder = Recorder(args.device, backend=args.backend)
     recorder.start()
     time.sleep(1.2)
     pcm, error = recorder.stop()
@@ -1255,7 +1391,9 @@ def run_microphone(args: argparse.Namespace) -> int:
     samples = array("h")
     samples.frombytes(pcm[: len(pcm) - (len(pcm) % 2)])
     peak = max((abs(v) for v in samples), default=0)
-    print(f"microphone test OK: {len(pcm)} bytes, {recorder.rate} Hz {recorder.channels} ch, peak {peak}")
+    backend = recorder.used_backend or args.backend
+    driver = "WASAPI (new)" if backend == "wasapi" else "WinMM (old)"
+    print(f"microphone test OK: {len(pcm)} bytes, {recorder.rate} Hz {recorder.channels} ch, peak {peak}, backend={backend} [{driver}]")
     return 0
 
 
@@ -1273,7 +1411,10 @@ def main() -> int:
     parser.add_argument("--endpoint", default=os.environ.get("HEX_ENDPOINT_FILE", str(DEFAULT_ENDPOINT)))
     parser.add_argument("--hotkey", default=os.environ.get("HEX_HOTKEY", DEFAULT_HOTKEY),
                         help="hold-to-talk key or chord, e.g. rctrl, ctrl+alt+space, f9")
-    parser.add_argument("--device", type=int, default=None, help="waveIn device index (default: system microphone)")
+    parser.add_argument("--device", type=int, default=None,
+                        help="audio input device index (see --list-devices; default: system microphone)")
+    parser.add_argument("--backend", choices=["auto", "winmm", "wasapi"], default=os.environ.get("HEX_AUDIO_BACKEND", "auto"),
+                        help="audio capture backend: auto falls back to WASAPI when WinMM fails")
     parser.add_argument("--no-paste", action="store_true", help="leave the transcript on the clipboard only")
     parser.add_argument("--wait", type=float, default=60.0, help="seconds to wait for the container endpoint")
     parser.add_argument("--log", default=None)
