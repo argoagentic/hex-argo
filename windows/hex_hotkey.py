@@ -465,8 +465,22 @@ class WAVEHDR(ctypes.Structure):
 
 WAVEHDR_SIZE = ctypes.sizeof(WAVEHDR)
 
+class WAVEINCAPSW(ctypes.Structure):
+    _fields_ = [
+        ("wMid", wintypes.WORD),
+        ("wPid", wintypes.WORD),
+        ("vDriverVersion", wintypes.UINT),
+        ("szPname", wintypes.WCHAR * 32),
+        ("dwFormats", wintypes.DWORD),
+        ("wChannels", wintypes.WORD),
+        ("wReserved1", wintypes.WORD),
+    ]
+
+
 winmm.waveInGetNumDevs.argtypes = []
 winmm.waveInGetNumDevs.restype = wintypes.UINT
+winmm.waveInGetDevCapsW.argtypes = [ULONG_PTR, ctypes.POINTER(WAVEINCAPSW), wintypes.UINT]
+winmm.waveInGetDevCapsW.restype = wintypes.UINT
 winmm.waveInOpen.argtypes = [ctypes.POINTER(wintypes.HANDLE), wintypes.UINT, ctypes.POINTER(WAVEFORMATEX),
                              ULONG_PTR, ULONG_PTR, wintypes.DWORD]
 winmm.waveInOpen.restype = wintypes.UINT
@@ -486,13 +500,60 @@ winmm.waveInClose.argtypes = [wintypes.HANDLE]
 winmm.waveInClose.restype = wintypes.UINT
 
 
+def list_input_devices() -> list[dict]:
+    devices = []
+    count = int(winmm.waveInGetNumDevs())
+    for index in range(count):
+        caps = WAVEINCAPSW()
+        res = winmm.waveInGetDevCapsW(index, ctypes.byref(caps), ctypes.sizeof(caps))
+        if res == 0:
+            devices.append({"index": index, "name": caps.szPname, "channels": int(caps.wChannels), "formats": int(caps.dwFormats)})
+    return devices
+
+
+def format_input_devices() -> str:
+    devices = list_input_devices()
+    if not devices:
+        return "No audio input devices found"
+    return "\n".join(f"{d['index']}: {d['name']} ({d['channels']} ch)" for d in devices)
+
+
+def to_16k_mono(pcm: bytes, rate: int, channels: int) -> bytes:
+    if not pcm:
+        return b""
+    from array import array
+
+    samples = array("h")
+    samples.frombytes(pcm[: len(pcm) - (len(pcm) % 2)])
+    if channels == 2:
+        mono = array("h", ((samples[i] + samples[i + 1]) // 2 for i in range(0, len(samples) - 1, 2)))
+    else:
+        mono = samples
+    if rate == 16_000:
+        return mono.tobytes()
+    if not len(mono):
+        return b""
+    out_len = max(1, int(len(mono) * 16_000 / rate))
+    out = array("h", [0]) * out_len
+    step = rate / 16_000
+    for i in range(out_len):
+        pos = i * step
+        left = int(pos)
+        right = min(left + 1, len(mono) - 1)
+        frac = pos - left
+        out[i] = int(mono[left] * (1.0 - frac) + mono[right] * frac)
+    return out.tobytes()
+
+
 class Recorder:
-    """Records 16 kHz mono PCM16 with winmm on a polling thread."""
+    """Records PCM16 with winmm and converts the result to 16 kHz mono."""
 
     def __init__(self, device: int | None = None, chunk_ms: int = 100, buffers: int = 16):
         self.device = device
-        self.chunk_bytes = 16_000 * 2 * chunk_ms // 1000
+        self.chunk_ms = chunk_ms
         self.buffer_count = buffers
+        self.rate = 16_000
+        self.channels = 1
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -503,6 +564,8 @@ class Recorder:
         self._stop.clear()
         self._chunks = []
         self._error = None
+        self.rate = 16_000
+        self.channels = 1
         self._thread = threading.Thread(target=self._run, name="hex-recorder", daemon=True)
         self._thread.start()
 
@@ -511,29 +574,47 @@ class Recorder:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
         data = b"".join(self._chunks)
+        if self._error is None and (self.rate != 16_000 or self.channels != 1):
+            data = to_16k_mono(data, self.rate, self.channels)
         return data, self._error
+
+    def _open(self, handle) -> tuple[bool, str]:
+        devices = list_input_devices()
+        if not devices:
+            return False, "microphone not found: no audio input devices. Connect a microphone and enable it in Windows Sound settings"
+        if self.device is None:
+            candidates = [WAVE_MAPPER] + [d["index"] for d in devices]
+        else:
+            candidates = [self.device]
+        formats = [(16_000, 1), (48_000, 1), (48_000, 2), (44_100, 1), (44_100, 2), (32_000, 1)]
+        last_error = 0
+        for dev in candidates:
+            for rate, channels in formats:
+                fmt = WAVEFORMATEX(WAVE_FORMAT_PCM, channels, rate, rate * channels * 2, channels * 2, 16, 0)
+                result = winmm.waveInOpen(ctypes.byref(handle), dev, ctypes.byref(fmt), 0, 0, 0)
+                if result == 0:
+                    self.rate = rate
+                    self.channels = channels
+                    label = "default" if dev == WAVE_MAPPER else str(dev)
+                    LOG.info("recording device %s %d Hz %d ch", label, rate, channels)
+                    return True, ""
+                last_error = int(result)
+        code = f"MMSYSERR_INVALPARAM (11)" if last_error == 11 else f"code {last_error}"
+        return False, (f"waveInOpen failed: {last_error} [{code}]. Check microphone privacy access for desktop apps, "
+                       f"enable an input device in Windows Sound settings, or pass --device with a device from --list-devices")
 
     def _run(self) -> None:
         handle = wintypes.HANDLE()
-        fmt = WAVEFORMATEX(
-            WAVE_FORMAT_PCM,
-            1,
-            16_000,
-            16_000 * 2,
-            2,
-            16,
-            0,
-        )
-        device = WAVE_MAPPER if self.device is None else self.device
-        result = winmm.waveInOpen(ctypes.byref(handle), device, ctypes.byref(fmt), 0, 0, 0)
-        if result != 0:
-            self._error = f"waveInOpen failed: {result}"
+        ok, error = self._open(handle)
+        if not ok:
+            self._error = error
             return
-        raws = [ctypes.create_string_buffer(self.chunk_bytes) for _ in range(self.buffer_count)]
+        chunk_bytes = self.rate * self.channels * 2 * self.chunk_ms // 1000
+        raws = [ctypes.create_string_buffer(chunk_bytes) for _ in range(self.buffer_count)]
         headers = [
             WAVEHDR(
                 lpData=ctypes.cast(raw, ctypes.c_void_p),
-                dwBufferLength=self.chunk_bytes,
+                dwBufferLength=chunk_bytes,
                 dwBytesRecorded=0,
                 dwUser=index,
                 dwFlags=0,
@@ -1153,6 +1234,31 @@ def run_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_list_devices() -> int:
+    print(format_input_devices())
+    return 0
+
+
+def run_microphone(args: argparse.Namespace) -> int:
+    print("Input devices:")
+    print(format_input_devices())
+    recorder = Recorder(args.device)
+    recorder.start()
+    time.sleep(1.2)
+    pcm, error = recorder.stop()
+    if error:
+        print(f"microphone test failed: {error}")
+        LOG.error("microphone test failed: %s", error)
+        return 1
+    from array import array
+
+    samples = array("h")
+    samples.frombytes(pcm[: len(pcm) - (len(pcm) % 2)])
+    peak = max((abs(v) for v in samples), default=0)
+    print(f"microphone test OK: {len(pcm)} bytes, {recorder.rate} Hz {recorder.channels} ch, peak {peak}")
+    return 0
+
+
 def configure_logging(args: argparse.Namespace) -> None:
     log_path = Path(args.log) if args.log else Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey" / "hex-hotkey.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1177,10 +1283,16 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--wav", help="send an existing WAV file instead of listening")
     mode.add_argument("--check", action="store_true", help="check the container API and exit")
+    mode.add_argument("--list-devices", action="store_true", help="list Windows audio input devices")
+    mode.add_argument("--microphone", action="store_true", help="record a short microphone test and print the result")
     parser.add_argument("--prepare", action="store_true", help="with --check, also prepare the model")
     args = parser.parse_args()
     configure_logging(args)
     try:
+        if args.list_devices:
+            return run_list_devices()
+        if args.microphone:
+            return run_microphone(args)
         if args.check:
             return run_check(args)
         if args.wav:
