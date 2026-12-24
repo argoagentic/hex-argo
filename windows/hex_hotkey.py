@@ -1,0 +1,1181 @@
+#!/usr/bin/env python3
+"""Windows hotkey bridge for the Hex GigaAM v4 Docker service.
+
+Hold the hotkey (default: left Alt), speak, release. The script records the
+microphone with winmm, sends 16 kHz mono WAV to the container's Hex local API,
+copies the transcript to the clipboard and pastes it with Ctrl+V.
+
+Select text in any window and use the popup "Исправить" button to check Russian
+spelling and punctuation with the local sage-fredt5 ONNX model. The corrected
+text replaces the selection only after confirmation.
+
+No administrator rights are needed. Correction uses onnxruntime when present;
+dictation itself uses only the Python standard library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import io
+import json
+import logging
+import os
+import queue
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import wave
+from ctypes import wintypes
+from pathlib import Path
+
+try:
+    import winsound
+except ImportError:  # non-Windows import for tests
+    winsound = None
+
+LOG = logging.getLogger("hex-hotkey")
+
+_HERE = Path(__file__).resolve().parent
+_BASE = _HERE.parent
+DEFAULT_ENDPOINT = (_BASE / "docker" / "shared" / "hex-endpoint.json") if (_BASE / "docker").is_dir() else (_BASE / "shared" / "hex-endpoint.json")
+DEFAULT_HOTKEY = "lalt"
+SOUND_DIR = _HERE / "sounds"
+
+
+def play_capture_sound(name: str) -> None:
+    """Plays the calm, attenuated Classic start/stop cue asynchronously."""
+    if winsound is None:
+        return
+    path = SOUND_DIR / f"{name}.wav"
+    if not path.is_file():
+        return
+    try:
+        winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    except Exception as exc:  # noqa: BLE001
+        LOG.warning("sound %s failed: %s", name, exc)
+
+VK = {
+    "lctrl": 0xA2,
+    "rctrl": 0xA3,
+    "lalt": 0xA4,
+    "ralt": 0xA5,
+    "lshift": 0xA0,
+    "rshift": 0xA1,
+    "space": 0x20,
+    "enter": 0x0D,
+    "tab": 0x09,
+    "esc": 0x1B,
+}
+VK.update({f"f{i}": 0x6F + i for i in range(1, 25)})
+for _ch in "abcdefghijklmnopqrstuvwxyz0123456789":
+    VK[_ch] = ord(_ch.upper())
+
+MODIFIER_KEYS = {"lctrl", "rctrl", "lalt", "ralt", "lshift", "rshift", "ctrl", "alt", "shift"}
+MODIFIER_GROUPS = {
+    "ctrl": {0xA2, 0xA3},
+    "lctrl": {0xA2},
+    "rctrl": {0xA3},
+    "alt": {0xA4, 0xA5},
+    "lalt": {0xA4},
+    "ralt": {0xA5},
+    "shift": {0xA0, 0xA1},
+    "lshift": {0xA0},
+    "rshift": {0xA1},
+}
+
+
+def parse_hotkey(spec: str) -> tuple[set[int], int, bool]:
+    """Return (required modifier VK set, trigger VK, trigger is a modifier)."""
+    parts = [p.strip().lower() for p in spec.split("+") if p.strip()]
+    if not parts:
+        raise ValueError("empty hotkey")
+    main = parts[-1]
+    if main not in VK:
+        raise ValueError(f"unknown hotkey key: {main}")
+    trigger = VK[main]
+    mods: set[int] = set()
+    for part in parts[:-1]:
+        if part not in MODIFIER_GROUPS:
+            raise ValueError(f"unknown modifier: {part}")
+        mods |= MODIFIER_GROUPS[part]
+    is_modifier = main in MODIFIER_KEYS
+    if is_modifier:
+        # A single modifier key is its own trigger; no other modifier required.
+        trigger = VK[main]
+        mods -= MODIFIER_GROUPS.get(main, {trigger})
+    return mods, trigger, is_modifier
+
+
+def load_endpoint(path: Path, timeout: float = 60.0) -> dict:
+    deadline = time.time() + timeout
+    last = ""
+    while time.time() < deadline:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if data.get("url") and data.get("token") and data.get("model"):
+                return data
+            last = "endpoint file is missing fields"
+        except Exception as exc:  # noqa: BLE001
+            last = str(exc)
+        time.sleep(0.5)
+    raise RuntimeError(f"Hex container endpoint not ready at {path}: {last}")
+
+
+def _request(endpoint: dict, method: str, path: str, body: bytes | None = None,
+             content_type: str | None = None, timeout: float = 30.0, stream: bool = False):
+    headers = {"Authorization": f"Bearer {endpoint['token']}"}
+    if content_type:
+        headers["Content-Type"] = content_type
+    if body is None and method == "POST":
+        headers["Content-Length"] = "0"
+    req = urllib.request.Request(endpoint["url"] + path, data=body, method=method, headers=headers)
+    try:
+        response = urllib.request.urlopen(req, timeout=timeout)
+        return response if stream else (response.status, response.read())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
+
+
+def prepare_model(endpoint: dict) -> None:
+    model = urllib.request.quote(endpoint["model"], safe="")
+    LOG.info("preparing model %s", endpoint["model"])
+    deadline = time.time() + 180.0
+    while True:
+        try:
+            response = _request(endpoint, "POST", f"/models/{model}/prepare", timeout=180.0, stream=True)
+        except RuntimeError as exc:
+            if "prepare-busy" in str(exc) and time.time() < deadline:
+                time.sleep(0.3)
+                continue
+            raise
+        try:
+            for raw in response:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    event = json.loads(line[5:].strip())
+                except json.JSONDecodeError:
+                    continue
+                kind = event.get("type")
+                if kind == "ok":
+                    LOG.info("model ready")
+                    return
+                if kind == "error":
+                    raise RuntimeError(f"model prepare failed: {event}")
+        finally:
+            response.close()
+        raise RuntimeError("model prepare ended without an answer")
+
+
+def transcribe(endpoint: dict, wav: bytes) -> str:
+    model = urllib.request.quote(endpoint["model"], safe="")
+    language = urllib.request.quote(endpoint.get("language", "ru"), safe="")
+    path = f"/transcriptions?model={model}&language={language}"
+    for attempt in (1, 2):
+        try:
+            _, body = _request(endpoint, "POST", path, body=wav, content_type="audio/wav", timeout=90.0)
+            data = json.loads(body.decode("utf-8"))
+            if "transcript" in data:
+                return (data.get("transcript") or "").strip()
+            if data.get("code") == "no-speech":
+                return ""
+            raise RuntimeError(f"transcription error: {data}")
+        except RuntimeError as exc:
+            text = str(exc)
+            if attempt == 1 and ("model-not-ready" in text or "model-not-loaded" in text or "HTTP 409" in text):
+                prepare_model(endpoint)
+                continue
+            raise
+    raise RuntimeError("unreachable")
+
+
+def prepare_if_needed(endpoint: dict) -> bool:
+    try:
+        _, body = _request(endpoint, "GET", "/models?language=ru", timeout=10.0)
+        models = json.loads(body.decode("utf-8"))
+        item = next((m for m in models if m.get("id") == endpoint["model"]), None)
+        if item is None:
+            LOG.warning("model %s is not listed by the container", endpoint["model"])
+            return False
+        if item.get("verified"):
+            LOG.info("model %s is ready", endpoint["model"])
+            return True
+    except Exception as exc:  # noqa: BLE001
+        LOG.warning("could not query models: %s", exc)
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Windows input, clipboard, and waveIn bindings
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+winmm = ctypes.WinDLL("winmm", use_last_error=True)
+
+ULONG_PTR = ctypes.c_size_t
+LRESULT = ctypes.c_ssize_t
+WH_KEYBOARD_LL = 13
+WM_KEYDOWN = 0x0100
+WM_KEYUP = 0x0101
+WM_SYSKEYDOWN = 0x0104
+WM_SYSKEYUP = 0x0105
+LLKHF_INJECTED = 0x10
+LLKHF_UP = 0x80
+
+user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.SetWindowsHookExW.argtypes = [ctypes.c_int, ctypes.c_void_p, wintypes.HINSTANCE, wintypes.DWORD]
+user32.SetWindowsHookExW.restype = ctypes.c_void_p
+user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+user32.CallNextHookEx.restype = LRESULT
+user32.UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
+user32.GetMessageW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.UINT]
+user32.GetMessageW.restype = wintypes.BOOL
+user32.OpenClipboard.argtypes = [wintypes.HWND]
+user32.OpenClipboard.restype = wintypes.BOOL
+user32.EmptyClipboard.restype = wintypes.BOOL
+user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+user32.SetClipboardData.restype = ctypes.c_void_p
+user32.GetClipboardData.argtypes = [wintypes.UINT]
+user32.GetClipboardData.restype = ctypes.c_void_p
+user32.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
+user32.IsClipboardFormatAvailable.restype = wintypes.BOOL
+user32.GetClipboardSequenceNumber.restype = wintypes.DWORD
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.CloseClipboard.restype = wintypes.BOOL
+user32.MessageBeep.argtypes = [wintypes.UINT]
+user32.MessageBeep.restype = wintypes.BOOL
+
+kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+kernel32.GlobalAlloc.restype = ctypes.c_void_p
+kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+kernel32.GlobalSize.argtypes = [ctypes.c_void_p]
+kernel32.GlobalSize.restype = ctypes.c_size_t
+kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+kernel32.CreateMutexW.restype = wintypes.HANDLE
+
+
+class KBDLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("vkCode", wintypes.DWORD),
+        ("scanCode", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class MSLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("pt", wintypes.POINT),
+        ("mouseData", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+WH_MOUSE_LL = 14
+WM_MOUSEMOVE = 0x0200
+WM_LBUTTONDOWN = 0x0201
+WM_LBUTTONUP = 0x0202
+LLMHF_INJECTED = 0x01
+
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", wintypes.WORD),
+        ("wScan", wintypes.WORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class INPUTUNION(ctypes.Union):
+    _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT)]
+
+
+class INPUT(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("u", INPUTUNION)]
+
+
+INPUT_KEYBOARD = 1
+KEYEVENTF_KEYUP = 0x0002
+user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+user32.SendInput.restype = wintypes.UINT
+
+
+def key_down(vk: int) -> bool:
+    return bool(user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def set_clipboard(text: str) -> None:
+    data = (text + "\0").encode("utf-16-le")
+    for _ in range(20):
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.02)
+    else:
+        raise RuntimeError("could not open the clipboard")
+    try:
+        user32.EmptyClipboard()
+        handle = kernel32.GlobalAlloc(0x0002, len(data))  # GMEM_MOVEABLE
+        if not handle:
+            raise RuntimeError("GlobalAlloc failed")
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            kernel32.GlobalFree(handle)
+            raise RuntimeError("GlobalLock failed")
+        ctypes.memmove(pointer, data, len(data))
+        kernel32.GlobalUnlock(handle)
+        if not user32.SetClipboardData(13, handle):  # CF_UNICODETEXT
+            kernel32.GlobalFree(handle)
+            raise RuntimeError("SetClipboardData failed")
+    finally:
+        user32.CloseClipboard()
+
+
+def get_clipboard_text() -> str | None:
+    if not user32.IsClipboardFormatAvailable(13):
+        return None
+    for _ in range(20):
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.02)
+    else:
+        return None
+    try:
+        handle = user32.GetClipboardData(13)
+        if not handle:
+            return None
+        size = kernel32.GlobalSize(handle)
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            return None
+        try:
+            if size >= 2:
+                return ctypes.wstring_at(pointer, max(0, size // 2 - 1))
+            return ctypes.wstring_at(pointer)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
+def copy_selection() -> tuple[str | None, str | None]:
+    """Copy the current selection and return (selected text, previous clipboard text)."""
+    previous = get_clipboard_text()
+    before = user32.GetClipboardSequenceNumber()
+    send_input((0x11, 0), (0x43, 0), (0x43, KEYEVENTF_KEYUP), (0x11, KEYEVENTF_KEYUP))
+    selected = None
+    for _ in range(12):
+        time.sleep(0.025)
+        after = user32.GetClipboardSequenceNumber()
+        if after != before:
+            selected = get_clipboard_text()
+            if selected is not None:
+                break
+    if previous is not None and selected != previous:
+        try:
+            set_clipboard(previous)
+        except Exception:  # noqa: BLE001
+            pass
+    return selected, previous
+
+
+def send_input(*events: tuple[int, int]) -> None:
+    array = (INPUT * len(events))()
+    for index, (vk, flags) in enumerate(events):
+        array[index].type = INPUT_KEYBOARD
+        array[index].u.ki = KEYBDINPUT(vk, 0, flags, 0, 0)
+    sent = user32.SendInput(len(events), array, ctypes.sizeof(INPUT))
+    if sent != len(events):
+        raise RuntimeError("SendInput failed")
+
+
+def paste_text(text: str) -> None:
+    if not text:
+        return
+    set_clipboard(text)
+    # Let the held hotkey go before sending Ctrl+V ourselves.
+    deadline = time.time() + 1.0
+    modifiers = (0xA2, 0xA3, 0xA4, 0xA5, 0xA0, 0xA1)
+    while time.time() < deadline and any(key_down(v) for v in modifiers):
+        time.sleep(0.01)
+    time.sleep(0.04)
+    send_input((0x11, 0), (0x56, 0), (0x56, KEYEVENTF_KEYUP), (0x11, KEYEVENTF_KEYUP))
+
+
+# waveIn structures
+
+WAVE_MAPPER = 0xFFFFFFFF
+WHDR_DONE = 0x00000001
+WAVE_FORMAT_PCM = 1
+WAVEHDR_SIZE = None
+
+
+class WAVEFORMATEX(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [
+        ("wFormatTag", wintypes.WORD),
+        ("nChannels", wintypes.WORD),
+        ("nSamplesPerSec", wintypes.DWORD),
+        ("nAvgBytesPerSec", wintypes.DWORD),
+        ("nBlockAlign", wintypes.WORD),
+        ("wBitsPerSample", wintypes.WORD),
+        ("cbSize", wintypes.WORD),
+    ]
+
+
+class WAVEHDR(ctypes.Structure):
+    _fields_ = [
+        ("lpData", ctypes.c_void_p),
+        ("dwBufferLength", wintypes.DWORD),
+        ("dwBytesRecorded", wintypes.DWORD),
+        ("dwUser", ULONG_PTR),
+        ("dwFlags", wintypes.DWORD),
+        ("dwLoops", wintypes.DWORD),
+        ("lpNext", ctypes.c_void_p),
+        ("reserved", ctypes.c_void_p),
+    ]
+
+
+WAVEHDR_SIZE = ctypes.sizeof(WAVEHDR)
+
+winmm.waveInGetNumDevs.argtypes = []
+winmm.waveInGetNumDevs.restype = wintypes.UINT
+winmm.waveInOpen.argtypes = [ctypes.POINTER(wintypes.HANDLE), wintypes.UINT, ctypes.POINTER(WAVEFORMATEX),
+                             ULONG_PTR, ULONG_PTR, wintypes.DWORD]
+winmm.waveInOpen.restype = wintypes.UINT
+winmm.waveInPrepareHeader.argtypes = [wintypes.HANDLE, ctypes.POINTER(WAVEHDR), wintypes.UINT]
+winmm.waveInPrepareHeader.restype = wintypes.UINT
+winmm.waveInUnprepareHeader.argtypes = [wintypes.HANDLE, ctypes.POINTER(WAVEHDR), wintypes.UINT]
+winmm.waveInUnprepareHeader.restype = wintypes.UINT
+winmm.waveInAddBuffer.argtypes = [wintypes.HANDLE, ctypes.POINTER(WAVEHDR), wintypes.UINT]
+winmm.waveInAddBuffer.restype = wintypes.UINT
+winmm.waveInStart.argtypes = [wintypes.HANDLE]
+winmm.waveInStart.restype = wintypes.UINT
+winmm.waveInStop.argtypes = [wintypes.HANDLE]
+winmm.waveInStop.restype = wintypes.UINT
+winmm.waveInReset.argtypes = [wintypes.HANDLE]
+winmm.waveInReset.restype = wintypes.UINT
+winmm.waveInClose.argtypes = [wintypes.HANDLE]
+winmm.waveInClose.restype = wintypes.UINT
+
+
+class Recorder:
+    """Records 16 kHz mono PCM16 with winmm on a polling thread."""
+
+    def __init__(self, device: int | None = None, chunk_ms: int = 100, buffers: int = 16):
+        self.device = device
+        self.chunk_bytes = 16_000 * 2 * chunk_ms // 1000
+        self.buffer_count = buffers
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self._chunks: list[bytes] = []
+        self._error: str | None = None
+
+    def start(self) -> None:
+        self._stop.clear()
+        self._chunks = []
+        self._error = None
+        self._thread = threading.Thread(target=self._run, name="hex-recorder", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> tuple[bytes, str | None]:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+        data = b"".join(self._chunks)
+        return data, self._error
+
+    def _run(self) -> None:
+        handle = wintypes.HANDLE()
+        fmt = WAVEFORMATEX(
+            WAVE_FORMAT_PCM,
+            1,
+            16_000,
+            16_000 * 2,
+            2,
+            16,
+            0,
+        )
+        device = WAVE_MAPPER if self.device is None else self.device
+        result = winmm.waveInOpen(ctypes.byref(handle), device, ctypes.byref(fmt), 0, 0, 0)
+        if result != 0:
+            self._error = f"waveInOpen failed: {result}"
+            return
+        raws = [ctypes.create_string_buffer(self.chunk_bytes) for _ in range(self.buffer_count)]
+        headers = [
+            WAVEHDR(
+                lpData=ctypes.cast(raw, ctypes.c_void_p),
+                dwBufferLength=self.chunk_bytes,
+                dwBytesRecorded=0,
+                dwUser=index,
+                dwFlags=0,
+                dwLoops=0,
+                lpNext=None,
+                reserved=None,
+            )
+            for index, raw in enumerate(raws)
+        ]
+        prepared: set[int] = set()
+        try:
+            for index, header in enumerate(headers):
+                res = winmm.waveInPrepareHeader(handle, ctypes.byref(header), WAVEHDR_SIZE)
+                if res == 0:
+                    prepared.add(index)
+                res = winmm.waveInAddBuffer(handle, ctypes.byref(header), WAVEHDR_SIZE)
+                if res != 0:
+                    self._error = f"waveInAddBuffer failed: {res}"
+                    return
+            res = winmm.waveInStart(handle)
+            if res != 0:
+                self._error = f"waveInStart failed: {res}"
+                return
+            while not self._stop.is_set():
+                for index, header in enumerate(headers):
+                    if header.dwFlags & WHDR_DONE:
+                        if header.dwBytesRecorded:
+                            self._chunks.append(ctypes.string_at(header.lpData, header.dwBytesRecorded))
+                        winmm.waveInUnprepareHeader(handle, ctypes.byref(header), WAVEHDR_SIZE)
+                        prepared.discard(index)
+                        if not self._stop.is_set():
+                            header.dwFlags = 0
+                            header.dwBytesRecorded = 0
+                            if winmm.waveInPrepareHeader(handle, ctypes.byref(header), WAVEHDR_SIZE) == 0:
+                                prepared.add(index)
+                                if winmm.waveInAddBuffer(handle, ctypes.byref(header), WAVEHDR_SIZE) != 0:
+                                    self._error = "waveInAddBuffer (refill) failed"
+                                    break
+                time.sleep(0.012)
+        finally:
+            winmm.waveInStop(handle)
+            winmm.waveInReset(handle)
+            for index, header in enumerate(headers):
+                if index in prepared:
+                    winmm.waveInUnprepareHeader(handle, ctypes.byref(header), WAVEHDR_SIZE)
+            winmm.waveInClose(handle)
+
+
+def pcm_to_wav(pcm: bytes) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16_000)
+        wav.writeframes(pcm)
+    return out.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Hotkey state machine and hook
+
+
+class HotkeyBridge:
+    def __init__(self, endpoint: dict, hotkey: str, device: int | None, paste: bool = True,
+                 wav_file: Path | None = None):
+        self.endpoint = endpoint
+        self.modifiers, self.trigger, self.is_modifier = parse_hotkey(hotkey)
+        self.device = device
+        self.paste = paste
+        self.queue: queue.Queue = queue.Queue()
+        self.recorder: Recorder | None = None
+        self.active = False
+        self.canceled = False
+        self.start_at = 0.0
+        self.busy = False
+        self.hook = None
+        self.wav_file = wav_file
+        self.worker = threading.Thread(target=self._worker, name="hex-worker", daemon=True)
+        self.worker.start()
+
+    def _modifiers_held(self) -> bool:
+        return all(key_down(vk) for vk in self.modifiers)
+
+    def on_key(self, vk: int, down: bool) -> bool:
+        """Handle one physical key event. Returns True to swallow it."""
+        # Auto-repeat of our own trigger while recording.
+        if down and self.active and vk == self.trigger:
+            return True
+        if not self.active:
+            if down and vk == self.trigger and not self.busy and self._modifiers_held():
+                self.active = True
+                self.canceled = False
+                self.start_at = time.time()
+                self.queue.put(("start", None))
+                return True
+            return False
+        # Recording: release trigger or a required modifier, or cancel on another key.
+        if (not down) and (vk == self.trigger or vk in self.modifiers):
+            self.active = False
+            self.queue.put(("stop", self.canceled))
+            return True
+        if down and vk != self.trigger and vk not in self.modifiers:
+            self.active = False
+            self.canceled = True
+            self.queue.put(("stop", True))
+            return False
+        return False
+
+    def _worker(self) -> None:
+        while True:
+            action, canceled = self.queue.get()
+            if action == "start":
+                if self.recorder is not None:
+                    try:
+                        self.recorder.stop()
+                    except Exception:  # noqa: BLE001
+                        pass
+                LOG.info("recording... release the hotkey to finish")
+                play_capture_sound("start")
+                self.recorder = Recorder(self.device)
+                self.recorder.start()
+            elif action == "stop":
+                self.busy = True
+                play_capture_sound("stop")
+                try:
+                    recorder, self.recorder = self.recorder, None
+                    pcm, error = recorder.stop() if recorder else (b"", "not recording")
+                    if error:
+                        LOG.error("recording failed: %s", error)
+                        continue
+                    if canceled:
+                        LOG.info("dictation canceled")
+                        continue
+                    seconds = len(pcm) / 32000.0
+                    if seconds < 0.3:
+                        LOG.info("recording too short (%.2fs), ignored", seconds)
+                        continue
+                    # Keep the attenuated start cue out of the transcript, as Android zeroes its own start sound.
+                    mute = min(len(pcm), 8_960)
+                    if mute > 0:
+                        pcm = b"\x00" * mute + pcm[mute:]
+                    LOG.info("recorded %.2fs, sending to Hex", seconds)
+                    text = transcribe(self.endpoint, pcm_to_wav(pcm))
+                    LOG.info("transcript: %r", text)
+                    if text and self.paste:
+                        paste_text(text)
+                except Exception as exc:  # noqa: BLE001
+                    LOG.exception("dictation failed: %s", exc)
+                    user32.MessageBeep(0x10)
+                finally:
+                    self.busy = False
+
+
+HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+user32.LoadImageW.restype = wintypes.HANDLE
+user32.RegisterClassW.argtypes = [ctypes.c_void_p]
+user32.RegisterClassW.restype = wintypes.ATOM
+user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+                                   ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                   wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]
+user32.CreateWindowExW.restype = wintypes.HWND
+user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.DefWindowProcW.restype = LRESULT
+user32.DestroyWindow.argtypes = [wintypes.HWND]
+user32.DestroyWindow.restype = wintypes.BOOL
+user32.PostQuitMessage.argtypes = [ctypes.c_int]
+user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+user32.SetTimer.restype = ctypes.c_size_t
+user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
+user32.GetCursorPos.argtypes = [ctypes.c_void_p]
+user32.GetCursorPos.restype = wintypes.BOOL
+user32.CreatePopupMenu.restype = wintypes.HMENU
+user32.AppendMenuW.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]
+user32.AppendMenuW.restype = wintypes.BOOL
+user32.TrackPopupMenu.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int,
+                                  ctypes.c_int, wintypes.HWND, ctypes.c_void_p]
+user32.TrackPopupMenu.restype = wintypes.BOOL
+user32.DestroyMenu.argtypes = [wintypes.HMENU]
+user32.DestroyMenu.restype = wintypes.BOOL
+user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+user32.SetForegroundWindow.restype = wintypes.BOOL
+user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.PostMessageW.restype = wintypes.BOOL
+user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
+user32.MessageBoxW.restype = ctypes.c_int
+user32.LoadIconW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
+user32.LoadIconW.restype = wintypes.HICON
+user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
+user32.TranslateMessage.restype = wintypes.BOOL
+user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+user32.DispatchMessageW.restype = LRESULT
+user32.TrackPopupMenu.restype = ctypes.c_int
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.CloseHandle.restype = wintypes.BOOL
+shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+
+
+class WNDCLASSW(ctypes.Structure):
+    _fields_ = [
+        ("style", wintypes.UINT),
+        ("lpfnWndProc", WNDPROC),
+        ("cbClsExtra", ctypes.c_int),
+        ("cbWndExtra", ctypes.c_int),
+        ("hInstance", wintypes.HINSTANCE),
+        ("hIcon", wintypes.HICON),
+        ("hCursor", wintypes.HANDLE),
+        ("hbrBackground", wintypes.HBRUSH),
+        ("lpszMenuName", wintypes.LPCWSTR),
+        ("lpszClassName", wintypes.LPCWSTR),
+    ]
+
+
+class GUID(ctypes.Structure):
+    _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD),
+                ("Data4", ctypes.c_ubyte * 8)]
+
+
+class NOTIFYICONDATAW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("hWnd", wintypes.HWND),
+        ("uID", wintypes.UINT),
+        ("uFlags", wintypes.UINT),
+        ("uCallbackMessage", wintypes.UINT),
+        ("hIcon", wintypes.HICON),
+        ("szTip", wintypes.WCHAR * 128),
+        ("dwState", wintypes.DWORD),
+        ("dwStateMask", wintypes.DWORD),
+        ("szInfo", wintypes.WCHAR * 256),
+        ("uVersion", wintypes.UINT),
+        ("szInfoTitle", wintypes.WCHAR * 64),
+        ("dwInfoFlags", wintypes.DWORD),
+        ("guidItem", GUID),
+        ("hBalloonIcon", wintypes.HICON),
+    ]
+
+
+shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.POINTER(NOTIFYICONDATAW)]
+shell32.Shell_NotifyIconW.restype = wintypes.BOOL
+NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
+NIF_MESSAGE, NIF_ICON, NIF_TIP = 1, 2, 4
+WM_APP = 0x8000
+WM_TIMER = 0x0113
+WM_RBUTTONUP = 0x0205
+WM_LBUTTONDBLCLK = 0x0203
+WM_NULL = 0x0000
+TPM_RETURNCMD = 0x0100
+TPM_RIGHTBUTTON = 0x0002
+TPM_NONOTIFY = 0x0080
+IMAGE_ICON = 1
+LR_LOADFROMFILE = 0x0010
+IDI_APPLICATION = 32512
+MENU_OPEN_LOG = 1001
+MENU_EXIT = 1002
+
+
+def read_endpoint_once(path: Path) -> dict | None:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("url") and data.get("token") and data.get("model"):
+            return data
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+class TrayApp:
+    """Hidden window with a tray icon; owns the keyboard hook and bridge."""
+
+    def __init__(self, args: argparse.Namespace, log_path: Path):
+        self.args = args
+        self.log_path = log_path
+        self.endpoint_path = Path(args.endpoint)
+        self.endpoint: dict | None = None
+        self.bridge: HotkeyBridge | None = None
+        self.hook_proc: HOOKPROC | None = None
+        self.hook = None
+        self.tip = ""
+        self.instance = kernel32.GetModuleHandleW(None)
+        self.class_name = "HexGigaamTrayWnd"
+        self.wndproc = WNDPROC(self._wndproc)
+        self.hwnd = None
+        self.icon = None
+        self.timer_id = 1
+        self.logged_waiting = False
+        self.mouse_hook_proc: HOOKPROC | None = None
+        self.mouse_hook = None
+        self.drag_start: tuple[int, int, float] | None = None
+        self.drag_hwnd = None
+        self.fix_enabled = not getattr(args, "no_fix", False)
+        self.fix_lock = threading.Lock()
+        self.fix_model = Path(args.text_model).resolve() if getattr(args, "text_model", None) else None
+        self.ui = None
+        if self.fix_enabled:
+            try:
+                from text_fix_ui import FixUI
+
+                self.ui = FixUI()
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("fix ui unavailable: %s", exc)
+                self.fix_enabled = False
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        try:
+            if msg == WM_TIMER:
+                self.poll()
+                return 0
+            if msg == WM_APP + 1:
+                event = lparam & 0xFFFF
+                if event in (WM_RBUTTONUP, WM_LBUTTONDBLCLK):
+                    self.show_menu()
+                return 0
+            if msg == 0x0002:  # WM_DESTROY
+                user32.PostQuitMessage(0)
+                return 0
+        except Exception as exc:  # noqa: BLE001
+            LOG.exception("tray message failed: %s", exc)
+        return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    def start(self) -> None:
+        wc = WNDCLASSW()
+        wc.style = 0
+        wc.lpfnWndProc = self.wndproc
+        wc.cbClsExtra = 0
+        wc.cbWndExtra = 0
+        wc.hInstance = self.instance
+        wc.hIcon = None
+        wc.hCursor = None
+        wc.hbrBackground = None
+        wc.lpszMenuName = None
+        wc.lpszClassName = self.class_name
+        if not user32.RegisterClassW(ctypes.byref(wc)):
+            err = ctypes.get_last_error()
+            if err != 1410:  # ERROR_CLASS_ALREADY_EXISTS
+                raise RuntimeError(f"RegisterClassW failed: {err}")
+        self.hwnd = user32.CreateWindowExW(0, self.class_name, "Hex GigaAM v4", 0, 0, 0, 0, 0,
+                                           None, None, self.instance, None)
+        if not self.hwnd:
+            raise RuntimeError(f"CreateWindowExW failed: {ctypes.get_last_error()}")
+        ico_path = Path(__file__).resolve().parent / "hex.ico"
+        self.icon = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, 0, 0, LR_LOADFROMFILE)
+        if not self.icon:
+            self.icon = user32.LoadIconW(None, ctypes.c_void_p(IDI_APPLICATION))
+        self.tip = "Hex GigaAM v4 — запуск…"
+        self._notify(NIM_ADD)
+        user32.SetTimer(self.hwnd, self.timer_id, 1000, None)
+        if self.fix_enabled:
+            self.mouse_hook_proc = HOOKPROC(self._mouse_proc)
+            self.mouse_hook = user32.SetWindowsHookExW(WH_MOUSE_LL, ctypes.cast(self.mouse_hook_proc, ctypes.c_void_p),
+                                                       self.instance, 0)
+            if self.mouse_hook:
+                LOG.info("selection popup installed")
+            else:
+                LOG.warning("mouse hook failed: %s", ctypes.get_last_error())
+        LOG.info("tray icon installed")
+        self.poll()
+
+    def _mouse_proc(self, code: int, wparam: int, lparam: int) -> int:
+        try:
+            if code >= 0:
+                info = ctypes.cast(lparam, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
+                if not (info.flags & LLMHF_INJECTED):
+                    if wparam == WM_LBUTTONDOWN:
+                        if self.ui is not None:
+                            self.ui.hide_button()
+                        self.drag_start = (info.pt.x, info.pt.y, time.time())
+                        self.drag_hwnd = user32.GetForegroundWindow()
+                    elif wparam == WM_LBUTTONUP and self.drag_start is not None:
+                        sx, sy, started = self.drag_start
+                        self.drag_start = None
+                        elapsed = time.time() - started
+                        moved = abs(info.pt.x - sx) >= 14 or abs(info.pt.y - sy) >= 14
+                        hwnd = self.drag_hwnd
+                        if moved and 0.04 < elapsed < 10.0 and hwnd and hwnd != self.hwnd:
+                            threading.Timer(0.18, self._check_selection, args=(info.pt.x, info.pt.y, hwnd)).start()
+        except Exception as exc:  # noqa: BLE001
+            LOG.debug("mouse hook failed: %s", exc)
+        return user32.CallNextHookEx(None, code, wparam, lparam)
+
+    def _check_selection(self, x: int, y: int, hwnd) -> None:
+        if not self.fix_enabled or self.ui is None:
+            return
+        if self.bridge is not None and (self.bridge.active or self.bridge.busy):
+            return
+        if not self.fix_lock.acquire(blocking=False):
+            return
+        try:
+            if user32.GetForegroundWindow() != hwnd:
+                return
+            selected, _ = copy_selection()
+            if not selected or not selected.strip():
+                return
+            if len(selected) > 8000:
+                LOG.info("selection too long for fix (%d chars)", len(selected))
+                return
+            LOG.info("selection fix popup (%d chars)", len(selected))
+            self.ui.show_button(x, y, lambda: self._begin_fix(selected, hwnd))
+        except Exception as exc:  # noqa: BLE001
+            LOG.debug("selection check failed: %s", exc)
+        finally:
+            self.fix_lock.release()
+
+    def _begin_fix(self, text: str, hwnd) -> None:
+        try:
+            import text_correct
+
+            model = self.fix_model or text_correct.default_model_dir()
+            if not text_correct.model_ready(model):
+                self.ui.show_info("Модель проверки текста не найдена. Укажите --text-model или разверните архив Hex целиком.")
+                return
+            LOG.info("fix requested (%d chars)", len(text))
+            corrected = text_correct.correct_text(text, model)
+            if not corrected.strip() or corrected.strip() == text.strip():
+                LOG.info("fix: no changes")
+                self.ui.show_info("Ошибок не найдено.")
+                return
+            LOG.info("fix ready (%d -> %d chars)", len(text), len(corrected))
+            self.ui.show_confirm(text, corrected, lambda: self._apply_fix(hwnd, corrected))
+        except Exception as exc:  # noqa: BLE001
+            LOG.exception("fix failed: %s", exc)
+            self.ui.show_info(f"Не удалось проверить текст: {exc}")
+
+    def _apply_fix(self, hwnd, text: str) -> None:
+        try:
+            LOG.info("applying fix (%d chars)", len(text))
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.08)
+            paste_text(text)
+        except Exception as exc:  # noqa: BLE001
+            LOG.exception("apply fix failed: %s", exc)
+
+    def _notify_data(self) -> NOTIFYICONDATAW:
+        nid = NOTIFYICONDATAW()
+        nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
+        nid.hWnd = self.hwnd
+        nid.uID = 1
+        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
+        nid.uCallbackMessage = WM_APP + 1
+        nid.hIcon = self.icon
+        nid.szTip = self.tip
+        return nid
+
+    def _notify(self, flag: int) -> None:
+        nid = self._notify_data()
+        if not shell32.Shell_NotifyIconW(flag, ctypes.byref(nid)):
+            LOG.warning("Shell_NotifyIconW(%s) failed: %s", flag, ctypes.get_last_error())
+
+    def update_tip(self, text: str) -> None:
+        if text == self.tip:
+            return
+        self.tip = text
+        if self.hwnd:
+            nid = self._notify_data()
+            shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid))
+
+    def poll(self) -> None:
+        if self.bridge is None:
+            endpoint = read_endpoint_once(self.endpoint_path)
+            if endpoint is None:
+                self.update_tip("Hex GigaAM v4 — запустите Docker (docker compose up -d)")
+                if not self.logged_waiting:
+                    LOG.info("waiting for container endpoint %s", self.endpoint_path)
+                    self.logged_waiting = True
+                return
+            try:
+                self._attach(endpoint)
+            except Exception as exc:  # noqa: BLE001
+                LOG.exception("could not start hotkey listener: %s", exc)
+                self.update_tip(f"Hex GigaAM v4 — ошибка: {exc}")
+                self.endpoint = endpoint
+                return
+
+    def _attach(self, endpoint: dict) -> None:
+        self.endpoint = endpoint
+        prepare_if_needed(endpoint)
+        threading.Thread(target=lambda: _safe_prepare(endpoint), name="hex-prepare", daemon=True).start()
+        self.bridge = HotkeyBridge(endpoint, self.args.hotkey, self.args.device, paste=not self.args.no_paste)
+
+        def callback(code: int, wparam: int, lparam: int) -> int:
+            if code >= 0:
+                info = ctypes.cast(lparam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+                if not (info.flags & LLKHF_INJECTED):
+                    down = wparam in (WM_KEYDOWN, WM_SYSKEYDOWN)
+                    if wparam in (WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP):
+                        if self.bridge is not None and self.bridge.on_key(info.vkCode, down):
+                            return 1
+            return user32.CallNextHookEx(None, code, wparam, lparam)
+
+        self.hook_proc = HOOKPROC(callback)
+        self.hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, ctypes.cast(self.hook_proc, ctypes.c_void_p),
+                                             self.instance, 0)
+        if not self.hook:
+            raise RuntimeError(f"SetWindowsHookExW failed: {ctypes.get_last_error()}")
+        LOG.info("listening: hold %s to dictate (endpoint %s, model %s)", self.args.hotkey, endpoint["url"], endpoint["model"])
+        tip_key = {"lalt": "левый Alt", "rctrl": "правый Ctrl"}.get(self.args.hotkey, self.args.hotkey)
+        self.update_tip(f"Hex GigaAM v4 — удерживайте {tip_key}")
+
+    def show_menu(self) -> None:
+        menu = user32.CreatePopupMenu()
+        if not menu:
+            return
+        try:
+            user32.AppendMenuW(menu, 0, MENU_OPEN_LOG, "Открыть лог")
+            user32.AppendMenuW(menu, 0x800, 0, None)  # MF_SEPARATOR
+            user32.AppendMenuW(menu, 0, MENU_EXIT, "Выход")
+            point = wintypes.POINT()
+            user32.GetCursorPos(ctypes.byref(point))
+            user32.SetForegroundWindow(self.hwnd)
+            cmd = user32.TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                                        point.x, point.y, 0, self.hwnd, None)
+            user32.PostMessageW(self.hwnd, WM_NULL, 0, 0)
+        finally:
+            user32.DestroyMenu(menu)
+        if cmd == MENU_OPEN_LOG:
+            try:
+                os.startfile(str(self.log_path))
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("could not open log: %s", exc)
+        elif cmd == MENU_EXIT:
+            LOG.info("exit from tray menu")
+            user32.DestroyWindow(self.hwnd)
+
+    def run(self) -> int:
+        self.start()
+        msg = wintypes.MSG()
+        try:
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        finally:
+            if self.hwnd:
+                user32.KillTimer(self.hwnd, self.timer_id)
+            if self.hook:
+                user32.UnhookWindowsHookEx(self.hook)
+                self.hook = None
+            if self.mouse_hook:
+                user32.UnhookWindowsHookEx(self.mouse_hook)
+                self.mouse_hook = None
+            if self.ui is not None:
+                self.ui.hide_button()
+            if self.hwnd:
+                self._notify(NIM_DELETE)
+        LOG.info("tray stopped")
+        return 0
+
+
+def run_daemon(args: argparse.Namespace) -> int:
+    mutex = kernel32.CreateMutexW(None, False, "Local\\HexGigaamHotkey")
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        LOG.info("another Hex hotkey process is already running")
+        if sys.stderr is not None:
+            print("Hex GigaAM v4 уже запущен: значок в трее.", flush=True)
+        else:
+            user32.MessageBoxW(None, "Hex GigaAM v4 уже запущен — значок в трее.", "Hex GigaAM v4", 0x40)
+        return 0
+    log_path = Path(args.log) if args.log else Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey" / "hex-hotkey.log"
+    app = TrayApp(args, log_path)
+    try:
+        return app.run()
+    finally:
+        if mutex:
+            kernel32.CloseHandle(mutex)
+
+
+def _safe_prepare(endpoint: dict) -> None:
+    try:
+        prepare_model(endpoint)
+    except Exception as exc:  # noqa: BLE001
+        LOG.warning("initial model prepare failed: %s", exc)
+
+
+def run_wav(args: argparse.Namespace) -> int:
+    endpoint = load_endpoint(Path(args.endpoint), timeout=args.wait)
+    wav = Path(args.wav).read_bytes()
+    try:
+        text = transcribe(endpoint, wav)
+    except Exception as exc:  # noqa: BLE001
+        if "model-not-ready" in str(exc) or "HTTP 409" in str(exc) or "model" in str(exc).lower():
+            prepare_model(endpoint)
+            text = transcribe(endpoint, wav)
+        else:
+            raise
+    LOG.info("transcript: %r", text)
+    print(text)
+    if not args.no_paste and text:
+        paste_text(text)
+    return 0
+
+
+def run_check(args: argparse.Namespace) -> int:
+    endpoint = load_endpoint(Path(args.endpoint), timeout=args.wait)
+    _, health = _request(endpoint, "GET", "/health", timeout=10.0)
+    print(json.dumps({"endpoint": endpoint["url"], "model": endpoint["model"], "health": json.loads(health)}, ensure_ascii=False))
+    if args.prepare:
+        prepare_model(endpoint)
+        print("model ready")
+    return 0
+
+
+def configure_logging(args: argparse.Namespace) -> None:
+    log_path = Path(args.log) if args.log else Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "hex-hotkey" / "hex-hotkey.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    handlers: list[logging.Handler] = [logging.FileHandler(log_path, encoding="utf-8")]
+    if sys.stderr is not None:
+        handlers.append(logging.StreamHandler())
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--endpoint", default=os.environ.get("HEX_ENDPOINT_FILE", str(DEFAULT_ENDPOINT)))
+    parser.add_argument("--hotkey", default=os.environ.get("HEX_HOTKEY", DEFAULT_HOTKEY),
+                        help="hold-to-talk key or chord, e.g. rctrl, ctrl+alt+space, f9")
+    parser.add_argument("--device", type=int, default=None, help="waveIn device index (default: system microphone)")
+    parser.add_argument("--no-paste", action="store_true", help="leave the transcript on the clipboard only")
+    parser.add_argument("--wait", type=float, default=60.0, help="seconds to wait for the container endpoint")
+    parser.add_argument("--log", default=None)
+    parser.add_argument("--text-model", default=os.environ.get("HEX_TEXT_MODEL"),
+                        help="folder with the local sage-fredt5 ONNX int8 text model")
+    parser.add_argument("--no-fix", action="store_true", help="disable the selection Fix popup")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--wav", help="send an existing WAV file instead of listening")
+    mode.add_argument("--check", action="store_true", help="check the container API and exit")
+    parser.add_argument("--prepare", action="store_true", help="with --check, also prepare the model")
+    args = parser.parse_args()
+    configure_logging(args)
+    try:
+        if args.check:
+            return run_check(args)
+        if args.wav:
+            return run_wav(args)
+        return run_daemon(args)
+    except Exception as exc:  # noqa: BLE001
+        LOG.exception("fatal: %s", exc)
+        if sys.stderr is not None:
+            print(f"hex-hotkey: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

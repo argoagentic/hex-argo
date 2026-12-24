@@ -1,0 +1,111 @@
+# Hex fork: GigaAM v4 in Docker for Windows
+
+This is a fork of the [anomalyco/hex](https://github.com/anomalyco/hex/) project.
+
+The fork gives you local speech dictation and local Russian text correction on Windows. Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container. A Python bridge on Windows records your voice, inserts the transcript, and shows a popup `Исправить` / `Fix spelling` button when you select text.
+
+## Quick start for Windows (3 steps)
+
+1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, and installs the local ONNX Runtime package if it is missing.
+   ```powershell
+   docker pull ghcr.io/argoagentic/hex-argo:latest
+   ```
+2. Start the bridge and dictate: run `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Hold the left `Alt` key, speak in Russian, and release the key. The bridge inserts the text into the active window. A tray icon shows the bridge status.
+3. Select text in any window, for example in a browser, Notepad, or Word. Click the popup `Fix spelling` / `Исправить` button. Check the original and corrected text, then click `Apply` / `Применить`. The corrected text replaces the selection only after confirmation.
+
+You can also check the container manually:
+
+```powershell
+%UserProfile%\hex-argo\windows\check-hex-dictation.cmd --prepare
+```
+
+## Что умеет
+
+- Локальная диктовка по удержанию левого `Alt`: Hex 3.9.1 и GigaAM v4 Q8_0 в Docker-контейнере, захват микрофона и вставка текста в Windows-мосте.
+- Проверка русской орфографии, пунктуации и регистра выделенного текста: локальная модель `ai-forever/sage-fredt5-distilled-95m` в формате ONNX int8, без интернета во время проверки. Исправление применяется только после подтверждения.
+- Всплывающая кнопка `Исправить` после выделения текста мышью в любом окне Windows. Если окно не отдаёт выделенный текст, пункт остаётся недоступен для этого окна.
+- Лёгкий Docker-образ: только Hex, модель, минимальные runtime-библиотеки и TCP-прокси на C. Python, curl и CA-сертификаты из контейнера убраны.
+- Звуки старта и остановки записи, значок в трее, меню «Открыть лог» и «Выход».
+- Пустые каталоги `android/` и `ios/` зарезервированы для будущих мобильных приложений. Android-приложение пока не опубликовано: сначала нужна подпись.
+
+## Project structure
+
+- `docker/`: `Dockerfile`, `docker-compose.yml`, `entrypoint.sh`, `proxy.c`, `.dockerignore`.
+- `windows/`: `hex_hotkey.py`, `text_correct.py`, `text_fix_ui.py`, `start-hex-dictation.cmd`, `check-hex-dictation.cmd`, `hex.ico`, `sounds/`.
+- `android/`, `ios/`: placeholders for future mobile apps.
+- `.github/workflows/publish-image.yml`: builds and publishes `ghcr.io/argoagentic/hex-argo:latest`.
+
+## Docker details
+
+The compose project uses container `hex-argo`, volume `hex-argo-data`, and API address `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet.
+
+The Windows bridge uses `onnxruntime` only for text correction. Dictation itself uses the Python standard library. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
+
+## Android and iOS
+
+The `android/` and `ios/` folders are empty on purpose. Android keyboard and text correction code stays in a local branch until it has a release signing key. iOS support is a future task.
+
+## Upstream
+
+Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
+
+---
+
+# Hex fork: GigaAM v4 в Docker для Windows
+
+Это форк проекта [anomalyco/hex](https://github.com/anomalyco/hex/).
+
+Форк даёт локальную диктовку и локальную проверку русского текста на Windows. Hex 3.9.1 и модель GigaAM v4 работают в лёгком Docker-контейнере. Python-мост на Windows записывает голос, вставляет текст и показывает всплывающую кнопку `Исправить` при выделении текста.
+
+## Быстрый старт для Windows (3 шага)
+
+1. Скачайте `hex-argo-windows.zip` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и запустите `install.cmd` из архива. Скрипт разворачивает файлы в `%UserProfile%\hex-argo`, скачивает Docker-образ и при необходимости устанавливает локальный пакет ONNX Runtime.
+   ```powershell
+   docker pull ghcr.io/argoagentic/hex-argo:latest
+   ```
+2. Запустите мост и продиктуйте: откройте `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Удерживайте левый `Alt`, говорите по-русски, отпустите клавишу. Мост вставит текст в активное окно. Значок в трее показывает состояние моста.
+3. Выделите текст в любом окне: в браузере, Блокноте или Word. Нажмите всплывающую кнопку `Исправить`. Проверьте исходный и исправленный текст и нажмите «Применить». Исправленный текст заменит выделение только после подтверждения.
+
+Проверка контейнера вручную:
+
+```powershell
+%UserProfile%\hex-argo\windows\check-hex-dictation.cmd --prepare
+```
+
+## Описание проекта
+
+### Назначение
+
+Проект даёт локальную диктовку на Windows. Hex работает в Docker-контейнере. Контейнер использует модель GigaAM v4. Python-мост на Windows записывает голос. Мост отправляет звук в контейнер. Контейнер возвращает текст. Мост вставляет текст в активное окно.
+
+Для проверки текста используется локальная модель `ai-forever/sage-fredt5-distilled-95m`. Она исправляет русскую орфографию, пунктуацию и регистр. Модель работает на устройстве и не отправляет текст в интернет. Пользователь подтверждает каждую правку.
+
+### Состав
+
+Папка `docker` содержит файлы контейнера. Dockerfile собирает лёгкий образ из Hex 3.9.1, модели GigaAM v4 и TCP-прокси на C. В контейнере нет Python, curl и лишних пакетов. Контейнер открывает API на `127.0.0.1:47800`.
+
+Папка `windows` содержит мост, проверку текста, всплывающее окно, значок трея и звуки. Мост использует левый `Alt`. Он записывает звук через API микрофона Windows. Он отправляет WAV-файл в контейнер. Он кладёт текст в буфер обмена и вставляет его через `Ctrl+V`. При выделении текста мост читает выделение, проверяет его локальной моделью и показывает кнопку «Исправить». После подтверждения мост заменяет выделение исправленным текстом.
+
+Папки `android` и `ios` пустые. Они зарезервированы для будущих мобильных приложений. Android-приложение пока не опубликовано: сначала нужна подпись.
+
+### Работа
+
+Запустите контейнер через Docker Compose или скачайте готовый образ командой `docker pull ghcr.io/argoagentic/hex-argo:latest`. При первом старте контейнер импортирует модель в volume `hex-argo-data`. После первого старта интернет не нужен.
+
+Запустите мост через `start-hex-dictation.cmd`. Скрипт запускает мост без окна консоли. Мост показывает значок в трее.
+
+Удерживайте левый `Alt`. Говорите по-русски. Отпустите клавишу. Мост вставит текст в активное окно.
+
+Выделите текст в любом окне и нажмите «Исправить». Дождитесь окна подтверждения. Нажмите «Применить» или «Отмена».
+
+### Ограничения
+
+Контейнер использует CPU для распознавания. Контейнер Docker не имеет прямого доступа к микрофону Windows. Поэтому мост записывает звук на Windows.
+
+Windows не позволяет добавить свой пункт в контекстное меню чужих программ. Поэтому мост показывает отдельную всплывающую кнопку после выделения мышью. Некоторые программы не отдают выделенный текст через буфер обмена: в них кнопка не появится.
+
+Модель проверки текста небольшая. Она исправляет типичные ошибки орфографии, пунктуации и регистра, но не заменяет редактора. Пользователь сам подтверждает каждую правку.
+
+## Лицензия модели
+
+Модель `ai-forever/sage-fredt5-distilled-95m` распространяется по лицензии MIT (SberDevices / ai-forever). ONNX-версия модели в архиве получена из открытых весов и сжата до int8.

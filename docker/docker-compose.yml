@@ -1,0 +1,18 @@
+name: hex-argo
+
+services:
+  hex-argo:
+    image: ghcr.io/argoagentic/hex-argo:latest
+    pull_policy: always
+    container_name: hex-argo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:47800:47800"
+    volumes:
+      - hex-argo-data:/data
+      - ./shared:/shared
+    environment:
+      HEX_PORT: "47800"
+
+volumes:
+  hex-argo-data:
