@@ -17,7 +17,7 @@ static std::atomic<jlong> abandoned{0};
 static std::atomic<int> failure{TRANSCRIBE_OK};
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_speech_Gigaam_load(JNIEnv *env, jobject, jstring file, jint threads) {
+Java_com_argoagentic_hex_speech_Gigaam_load(JNIEnv *env, jobject, jstring file, jint threads) {
     try {
         static const bool quiet = [] { transcribe_log_set([](transcribe_log_level, const char *, void *) {}, nullptr); return true; }();
         (void) quiet;
@@ -55,18 +55,18 @@ Java_ly_anoma_hex_speech_Gigaam_load(JNIEnv *env, jobject, jstring file, jint th
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_ly_anoma_hex_speech_Gigaam_outOfMemory(JNIEnv *, jobject) { return failure.load() == TRANSCRIBE_ERR_OOM; }
+Java_com_argoagentic_hex_speech_Gigaam_outOfMemory(JNIEnv *, jobject) { return failure.load() == TRANSCRIBE_ERR_OOM; }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Gigaam_free(JNIEnv *, jobject, jlong handle) {
+Java_com_argoagentic_hex_speech_Gigaam_free(JNIEnv *, jobject, jlong handle) {
     try { transcribe_close(reinterpret_cast<transcribe_session *>(handle)); } catch (...) {}
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Gigaam_abort(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
+Java_com_argoagentic_hex_speech_Gigaam_abort(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_ly_anoma_hex_speech_Gigaam_decode(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count, jlong job) {
+Java_com_argoagentic_hex_speech_Gigaam_decode(JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count, jlong job) {
     try {
         auto session = reinterpret_cast<transcribe_session *>(handle);
         if (!session || !samples || count < 1 || count > env->GetArrayLength(samples)) return nullptr;

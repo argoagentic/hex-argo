@@ -1,6 +1,6 @@
 # Data safety answers
 
-For Hex for Android (`ly.anoma.hex`), including its input method and bundled libraries. Quoted definitions are from [Play’s Data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469).
+For Hex for Android (`com.argoagentic.hex`), including its input method and bundled libraries. Quoted definitions are from [Play’s Data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469).
 
 Send feedback (Home › Send feedback, in every build with a report key, Play builds included) means Hex now “collects” in Play’s sense: “"Collect" means transmitting data from your app off a user’s device.” These answers replace the earlier “No data collected” before the first Play upload that contains it.
 

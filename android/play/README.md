@@ -23,7 +23,7 @@ Default language: English (United States). Store category: **Tools**. No account
 
 ## Release candidate
 
-`ly.anoma.hex` · 0.2.3 (version code 6) · Android 12+ · arm64-v8a. The table below records the initial 0.2.0 open-testing bundle sizing baseline against 0.1.0.
+`com.argoagentic.hex` · 0.2.3 (version code 6) · Android 12+ · arm64-v8a. The table below records the initial 0.2.0 open-testing bundle sizing baseline against 0.1.0.
 
 | Size | 0.2.0 bytes | 0.1.0 bytes |
 | --- | ---: | ---: |

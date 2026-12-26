@@ -42,7 +42,7 @@ static void drop_pool(whisper_context *ctx) {
     pools.erase(found);
 }
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_speech_Whisper_load(JNIEnv *env, jobject, jobject assets, jstring file) {
+Java_com_argoagentic_hex_speech_Whisper_load(JNIEnv *env, jobject, jobject assets, jstring file) {
     try {
 #ifdef NDEBUG
         // whisper.cpp also installs this callback for ggml. Set it before either engine starts.
@@ -86,7 +86,7 @@ Java_ly_anoma_hex_speech_Whisper_load(JNIEnv *env, jobject, jobject assets, jstr
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Whisper_free(JNIEnv *, jobject, jlong ctx) {
+Java_com_argoagentic_hex_speech_Whisper_free(JNIEnv *, jobject, jlong ctx) {
     try {
         drop_pool(reinterpret_cast<whisper_context *>(ctx));
         whisper_free(reinterpret_cast<whisper_context *>(ctx));
@@ -102,7 +102,7 @@ Java_ly_anoma_hex_speech_Whisper_free(JNIEnv *, jobject, jlong ctx) {
 static std::atomic<jlong> abandoned{0};
 
 extern "C" JNIEXPORT void JNICALL
-Java_ly_anoma_hex_speech_Whisper_abort(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
+Java_com_argoagentic_hex_speech_Whisper_abort(JNIEnv *, jobject, jlong job) { abandoned.store(job); }
 
 // A bit per core in [set].
 static jlong core_bits(const cpu_set_t &set) {
@@ -149,13 +149,13 @@ static int unpinned_threads(int threads) {
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_speech_Whisper_usableCores(JNIEnv *, jobject, jlong fast, jint threads) {
+Java_com_argoagentic_hex_speech_Whisper_usableCores(JNIEnv *, jobject, jlong fast, jint threads) {
     try { return pool_mask(fast, threads); } catch (...) { return 0; }
 }
 
 // The cores the model's pool is kept on: -1 for no pool, 0 for any core.
 extern "C" JNIEXPORT jlong JNICALL
-Java_ly_anoma_hex_speech_Whisper_poolCores(JNIEnv *, jobject, jlong handle) {
+Java_com_argoagentic_hex_speech_Whisper_poolCores(JNIEnv *, jobject, jlong handle) {
     try {
         std::lock_guard<std::mutex> hold(pools_lock);
         auto found = pools.find(reinterpret_cast<whisper_context *>(handle));
@@ -170,7 +170,7 @@ Java_ly_anoma_hex_speech_Whisper_poolCores(JNIEnv *, jobject, jlong handle) {
 // and the paused start differ. [fast] has a bit per core to keep them on (0: no restriction); a short encode then stays
 // off the little ones instead of being one of them.
 extern "C" JNIEXPORT jboolean JNICALL
-Java_ly_anoma_hex_speech_Whisper_threadPool(JNIEnv *, jobject, jlong handle, jint threads, jlong fast) {
+Java_com_argoagentic_hex_speech_Whisper_threadPool(JNIEnv *, jobject, jlong handle, jint threads, jlong fast) {
     try {
         auto ctx = reinterpret_cast<whisper_context *>(handle);
         if (!ctx || gettid() == getpid()) return false;
@@ -210,7 +210,7 @@ Java_ly_anoma_hex_speech_Whisper_threadPool(JNIEnv *, jobject, jlong handle, jin
 static jlong last[10];
 
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_ly_anoma_hex_speech_Whisper_timings(JNIEnv *env, jobject) {
+Java_com_argoagentic_hex_speech_Whisper_timings(JNIEnv *env, jobject) {
     try {
         auto result = env->NewLongArray(10);
         if (result) env->SetLongArrayRegion(result, 0, 10, last);
@@ -297,10 +297,10 @@ static jlong againWhy(whisper_context *ctx, whisper_state *state, const std::str
 
 // The name of the file this code was loaded from (libhexspeech.so, or another build of it), for Labs › Diagnostics.
 extern "C" JNIEXPORT jstring JNICALL
-Java_ly_anoma_hex_speech_Whisper_library(JNIEnv *env, jobject) {
+Java_com_argoagentic_hex_speech_Whisper_library(JNIEnv *env, jobject) {
     try {
         Dl_info info{};
-        if (!dladdr(reinterpret_cast<void *>(&Java_ly_anoma_hex_speech_Whisper_library), &info) || !info.dli_fname) return nullptr;
+        if (!dladdr(reinterpret_cast<void *>(&Java_com_argoagentic_hex_speech_Whisper_library), &info) || !info.dli_fname) return nullptr;
         const char *name = std::strrchr(info.dli_fname, '/');
         return env->NewStringUTF(name ? name + 1 : info.dli_fname);
     } catch (...) {
@@ -315,7 +315,7 @@ Java_ly_anoma_hex_speech_Whisper_library(JNIEnv *env, jobject) {
 static jlong chosen[5] = {-1, 0, -1, -1, -1};
 
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_ly_anoma_hex_speech_Whisper_language(JNIEnv *env, jobject) {
+Java_com_argoagentic_hex_speech_Whisper_language(JNIEnv *env, jobject) {
     try {
         auto result = env->NewLongArray(5);
         if (result) env->SetLongArrayRegion(result, 0, 5, chosen);
@@ -326,7 +326,7 @@ Java_ly_anoma_hex_speech_Whisper_language(JNIEnv *env, jobject) {
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_ly_anoma_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboolean small, jshortArray samples,
+Java_com_argoagentic_hex_speech_Whisper_decode(JNIEnv *env, jobject, jlong handle, jboolean small, jshortArray samples,
                                          jint count, jint threads, jstring language, jboolean translate, jstring prompt,
                                          jlong job) {
     try {

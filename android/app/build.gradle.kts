@@ -97,7 +97,7 @@ val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEm
 check(feedbackKey.isEmpty() || Regex("bh_pub_[0-9a-f]{64}").matches(feedbackKey)) { "hexFeedbackKey must be a Bellhop report key (bh_pub_…)" }
 
 android {
-    namespace = "ly.anoma.hex"
+    namespace = "com.argoagentic.hex"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
 
@@ -105,8 +105,8 @@ android {
         applicationId = "com.argoagentic.hex"
         minSdk = 31
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.2.9"
+        versionCode = 10
+        versionName = "0.2.10"
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")

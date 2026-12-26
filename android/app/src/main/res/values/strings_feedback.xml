@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <!-- Send feedback (src/main/java/ly/anoma/hex/feedback), worded as iPhone Hex's form. Like strings.xml, English and
+    <!-- Send feedback (src/main/java/com/argoagentic/hex/feedback), worded as iPhone Hex's form. Like strings.xml, English and
          Simplified Chinese (values-zh-rCN) only; every string here has a Chinese one. -->
     <string name="feedback_send_feedback">Send feedback</string>
     <string name="feedback_problem">Problem</string>

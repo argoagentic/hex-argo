@@ -2,9 +2,9 @@ package local.hex.bench;
 
 import java.io.File;
 import java.util.*;
-import ly.anoma.hex.keyboard.KeyboardLetters;
-import ly.anoma.hex.keyboard.LetterFeedback;
-import ly.anoma.hex.typing.TypingModel;
+import com.argoagentic.hex.keyboard.KeyboardLetters;
+import com.argoagentic.hex.keyboard.LetterFeedback;
+import com.argoagentic.hex.typing.TypingModel;
 
 /** Export the production model vocabulary and its hold-only letters on the actual layout. */
 public final class GateLexicon {

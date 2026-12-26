@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MASK = (1 << 64) - 1
 GOLDEN = 0x9E3779B97F4A7C15
 
-# Letter rows, as android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLetters.kt draws them.
+# Letter rows, as android/app/src/main/java/com/argoagentic/hex/keyboard/KeyboardLetters.kt draws them.
 # French's apostrophe key ends row 2: a key, but not a letter.
 ROWS = {"en": ["qwertyuiop", "asdfghjkl", "zxcvbnm"], "it": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
         "pt": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],

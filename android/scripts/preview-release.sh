@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes one Hex Preview build: the preview APK (outside Google Play, ly.anoma.hex.preview) built from one
+# Publishes one Hex Preview build: the preview APK (outside Google Play, com.argoagentic.hex.preview) built from one
 # commit of dev on a build Mac, as its own GitHub pre-release with its own tag at that commit, then points the
 # channel (a branch holding only latest.json and README.md) at it. Hex Preview reads that latest.json to update.
 #
@@ -100,8 +100,8 @@ tools=$(retry ferry sh "$builder" 'ls -d ~/Library/Android/sdk/build-tools/36.0.
 signer=$(retry ferry sh "$builder" "$jdk $tools/apksigner verify --print-certs ~/$remote/android/app/build/outputs/apk/preview/app-preview.apk" | sed -n 's/.*SHA-256 digest: //p' | tr a-f A-F)
 badging=$(retry ferry sh "$builder" "$tools/aapt2 dump badging ~/$remote/android/app/build/outputs/apk/preview/app-preview.apk | head -1")
 [ "$signer" = "$fingerprint" ] || { echo "APK is signed with $signer, not the Hex Preview key" >&2; exit 1; }
-case "$badging" in *"name='ly.anoma.hex.preview' versionCode='$build' versionName='$name'"*) ;; *) echo "unexpected APK: $badging" >&2; exit 1 ;; esac
-echo "checked: signed with the Hex Preview key, ly.anoma.hex.preview, version code $build, version $name"
+case "$badging" in *"name='com.argoagentic.hex.preview' versionCode='$build' versionName='$name'"*) ;; *) echo "unexpected APK: $badging" >&2; exit 1 ;; esac
+echo "checked: signed with the Hex Preview key, com.argoagentic.hex.preview, version code $build, version $name"
 fi
 sha=$(shasum -a 256 "$out/$apk" | cut -d' ' -f1); size=$(stat -f %z "$out/$apk")
 echo "$sha  $apk" > "$out/$apk.sha256"

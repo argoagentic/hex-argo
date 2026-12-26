@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <!-- Labs › Diagnostics (src/main/java/ly/anoma/hex/diagnostics), in Hex Preview and debug builds. English and Simplified
+    <!-- Labs › Diagnostics (src/main/java/com/argoagentic/hex/diagnostics), in Hex Preview and debug builds. English and Simplified
          Chinese (values-zh-rCN) only. The report itself stays in English for whoever reads it. -->
     <string name="labs_troubleshooting">Troubleshooting</string>
     <string name="diagnostics">Diagnostics</string>

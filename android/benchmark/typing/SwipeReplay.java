@@ -1,7 +1,7 @@
 package local.hex.bench;
 
-import ly.anoma.hex.keyboard.KeyboardLetters;
-import ly.anoma.hex.typing.*;
+import com.argoagentic.hex.keyboard.KeyboardLetters;
+import com.argoagentic.hex.typing.*;
 import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPInputStream;

@@ -1,8 +1,8 @@
 # libhexspeech and libhexenglish resolve these classes and methods by their JNI names.
--keep class ly.anoma.hex.speech.Whisper {
+-keep class com.argoagentic.hex.speech.Whisper {
     native <methods>;
 }
--keep class ly.anoma.hex.speech.Parakeet {
+-keep class com.argoagentic.hex.speech.Parakeet {
     native <methods>;
 }
 # libonnxruntime4j_jni resolves OrtSession, OnnxTensor and OnnxValue classes and members by name from JNI.
