@@ -2,13 +2,13 @@
 <resources>
     <string name="labs_troubleshooting">Устранение неполадок</string>
     <string name="diagnostics">Диагностика</string>
-    <string name="diagnostics_detail">Отчёт о том, как Hex работает на этом телефоне</string>
-    <string name="diagnostics_contents">В отчёте есть модель телефона, версия Android, память, процессор и поддержка вибрации, а также версия Hex, настройки, время тестов и сколько заняла ваша последняя диктовка. Ничего из того, что вы печатали или говорили, и ничего не отправляется.</string>
+    <string name="diagnostics_detail">Отчёт о том, как Hex ArgoA работает на этом телефоне</string>
+    <string name="diagnostics_contents">В отчёте есть модель телефона, версия Android, память, процессор и поддержка вибрации, а также версия Hex ArgoA, настройки, время тестов и сколько заняла ваша последняя диктовка. Ничего из того, что вы печатали или говорили, и ничего не отправляется.</string>
     <string name="diagnostics_check">Проверить телефон</string>
     <string name="diagnostics_none">Нажмите «Проверить телефон» или тест, чтобы составить отчёт.</string>
     <string name="diagnostics_copy">Копировать отчёт</string>
     <string name="diagnostics_speed">Тест скорости</string>
-    <string name="diagnostics_speed_detail">Дважды распознаёт встроенный 11-секундный английский фрагмент каждым способом, которым может работать Hex. Это может занять несколько минут.</string>
+    <string name="diagnostics_speed_detail">Дважды распознаёт встроенный 11-секундный английский фрагмент каждым способом, которым может работать Hex ArgoA. Это может занять несколько минут.</string>
     <string name="diagnostics_run_app">Запустить в приложении</string>
     <string name="diagnostics_run_keyboard">Запустить в клавиатуре</string>
     <string name="diagnostics_run_keyboard_detail">Затем откройте текстовое поле в другом приложении</string>
@@ -19,7 +19,7 @@
     <string name="diagnostics_haptics">Вибрация</string>
     <string name="diagnostics_haptics_detail">Наберите несколько букв в другом приложении, например в «Сообщениях», и вернитесь сюда.</string>
     <string name="diagnostics_tick">Отклик через вибромотор</string>
-    <string name="diagnostics_tick_detail">То, что воспроизводит нажатие клавиши, с переключателями Hex</string>
+    <string name="diagnostics_tick_detail">То, что воспроизводит нажатие клавиши, с переключателями Hex ArgoA</string>
     <string name="diagnostics_android_tap">Отклик, как Android делает для клавиатур</string>
     <string name="diagnostics_android_tap_detail">Собственный отклик клавиатуры Android, которым управляют его настройки</string>
     <string name="diagnostics_tap_press">Нажатие клавиши</string>
@@ -36,7 +36,7 @@
     <string name="diagnostics_tap_strength" formatted="false">с силой %1$d%%</string>
     <string name="diagnostics_pulse">Импульс сильнее</string>
     <string name="diagnostics_pulse_detail">Длинный импульс полной силы, независимо от переключателей</string>
-    <string name="diagnostics_strip_running">Идёт тест скорости Hex…</string>
+    <string name="diagnostics_strip_running">Идёт тест скорости Hex ArgoA…</string>
     <string name="diagnostics_strip_done">Тест скорости завершён. Нажмите, чтобы посмотреть</string>
     <string name="diagnostics_dismiss">Закрыть</string>
 </resources>

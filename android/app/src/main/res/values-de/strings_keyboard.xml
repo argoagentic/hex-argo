@@ -1,15 +1,15 @@
 <resources>
     <!-- The keyboard's own strings (German), apart from the app's. -->
-    <string name="keyboard_hint_hold">Halte Hex zum Sprechen</string>
+    <string name="keyboard_hint_hold">Halte Hex ArgoA zum Sprechen</string>
     <string name="keyboard_hint_password">In Passwortfeldern ist das Diktat aus</string>
-    <string name="keyboard_hint_microphone">Erlaube Hex das Mikrofon</string>
-    <string name="keyboard_hint_hardware">Tippe auf Hex oder drück %1$s zum Diktieren</string>
-    <string name="keyboard_hint_hardware_tap">Tippe auf Hex zum Diktieren</string>
+    <string name="keyboard_hint_microphone">Erlaube Hex ArgoA das Mikrofon</string>
+    <string name="keyboard_hint_hardware">Tippe auf Hex ArgoA oder drück %1$s zum Diktieren</string>
+    <string name="keyboard_hint_hardware_tap">Tippe auf Hex ArgoA zum Diktieren</string>
     <string name="voice_only_hint">Sag, was du tippen möchtest</string>
     <string name="voice_only_listening">Hört zu…</string>
     <string name="voice_only_unavailable">Hier kann kein Diktat starten</string>
     <string name="voice_only_back">Zurück zu deiner Tastatur</string>
-    <string name="voice_bar_hint">Tippe auf Hex zum Sprechen</string>
+    <string name="voice_bar_hint">Tippe auf Hex ArgoA zum Sprechen</string>
     <string name="voice_bar_show_keyboard">Tastatur anzeigen</string>
     <string name="voice_bar_kept">Diktat wartet. Zeig die Tastatur, um es einzufügen</string>
     <string name="keyboard_note_microphone">Mikrofon nicht verfügbar. Versuch es noch einmal.</string>

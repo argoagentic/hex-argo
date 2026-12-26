@@ -3,7 +3,7 @@ package com.argoagentic.hex.speech
 /** Labs › Signature: the one line added to the end of a keyboard dictation before it goes in. */
 internal object Signature {
     /** The signature a new install starts with. */
-    const val DEFAULT_TEXT = "Sent from Hex"
+    const val DEFAULT_TEXT = "Sent from Hex ArgoA"
 
     /** The longest signature a person may save, in characters. */
     const val MAX_CHARS = 200

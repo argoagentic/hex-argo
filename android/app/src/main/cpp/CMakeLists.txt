@@ -50,7 +50,7 @@ add_custom_command(TARGET hexspeech POST_BUILD VERBATIM
 include(ExternalProject)
 set(HEXENGLISH_FLAGS "-fvisibility=hidden -ffunction-sections -fdata-sections")
 ExternalProject_Add(transcribe_cpp
-    URL https://codeload.github.com/anomalyco/transcribe.cpp/tar.gz/e5570b1e4584eacfb075d245366dc22a940e0f6e
+    URL https://github.com/argoagentic/hex-argo/releases/download/deps-transcribe-cpp-e5570b1/transcribe.cpp-e5570b1e.tar.gz
     URL_HASH SHA256=bf3057dfcc8f30fb6a65037429923876ac93822a171c4ad92f56b2a7b1fd0b96
     TLS_VERIFY ON
     DOWNLOAD_EXTRACT_TIMESTAMP ON

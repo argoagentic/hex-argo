@@ -95,7 +95,7 @@ internal fun DiagnosticsPage() {
         }
         Row(Modifier.padding(horizontal = 4.dp)) {
             Action(stringResource(if (copied) R.string.home_copied else R.string.diagnostics_copy)) {
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip("Hex diagnostics", text))
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(hexClip("Hex ArgoA diagnostics", text))
                 // Android 13 and later show their own copied preview.
                 copied = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             }

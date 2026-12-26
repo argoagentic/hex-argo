@@ -1,15 +1,15 @@
 <resources>
     <!-- The keyboard's own strings (Russian), apart from the app's. -->
-    <string name="keyboard_hint_hold">Удерживайте Hex, чтобы говорить</string>
+    <string name="keyboard_hint_hold">Удерживайте Hex ArgoA, чтобы говорить</string>
     <string name="keyboard_hint_password">В полях пароля диктовка выключена</string>
-    <string name="keyboard_hint_microphone">Разрешите Hex доступ к микрофону</string>
-    <string name="keyboard_hint_hardware">Нажмите Hex или %1$s, чтобы диктовать</string>
-    <string name="keyboard_hint_hardware_tap">Нажмите Hex, чтобы диктовать</string>
+    <string name="keyboard_hint_microphone">Разрешите Hex ArgoA доступ к микрофону</string>
+    <string name="keyboard_hint_hardware">Нажмите Hex ArgoA или %1$s, чтобы диктовать</string>
+    <string name="keyboard_hint_hardware_tap">Нажмите Hex ArgoA, чтобы диктовать</string>
     <string name="voice_only_hint">Скажите то, что хотите напечатать</string>
     <string name="voice_only_listening">Слушаю…</string>
     <string name="voice_only_unavailable">Здесь нельзя начать диктовку</string>
     <string name="voice_only_back">Назад к вашей клавиатуре</string>
-    <string name="voice_bar_hint">Нажмите Hex, чтобы говорить</string>
+    <string name="voice_bar_hint">Нажмите Hex ArgoA, чтобы говорить</string>
     <string name="voice_bar_show_keyboard">Показать клавиатуру</string>
     <string name="voice_bar_kept">Диктовка ждёт. Покажите клавиатуру, чтобы вставить её</string>
     <string name="keyboard_note_microphone">Микрофон недоступен. Попробуйте снова.</string>
@@ -27,7 +27,7 @@
     <string name="keyboard_undo_dictation">Отменить вставку диктовки</string>
     <string name="keyboard_kept">Вставить диктовку</string>
     <string name="keyboard_kept_discard">Удалить диктовку</string>
-    <string name="keyboard_pane">Клавиатура Hex, %1$s</string>
+    <string name="keyboard_pane">Клавиатура Hex ArgoA, %1$s</string>
     <string name="keyboard_shift_on">Shift включён</string>
     <string name="keyboard_caps_lock_on">Caps Lock включён</string>
     <string name="keyboard_more_characters">Показать другие символы</string>
@@ -39,8 +39,8 @@
     <string name="keyboard_keep">Оставить %1$s</string>
     <string name="keyboard_suggest">Подсказка %1$s</string>
     <string name="keyboard_suggest_emoji">Подсказка эмодзи %1$s</string>
-    <string name="keyboard_menu">Меню Hex</string>
-    <string name="keyboard_menu_open">Меню Hex</string>
+    <string name="keyboard_menu">Меню Hex ArgoA</string>
+    <string name="keyboard_menu_open">Меню Hex ArgoA</string>
     <string name="keyboard_menu_done">Готово</string>
     <string name="keyboard_numbers">Цифры и символы</string>
     <string name="keyboard_letters">Буквы</string>
@@ -55,7 +55,7 @@
     <string name="keyboard_tools_show">Показать инструменты клавиатуры</string>
     <string name="keyboard_tools_hide">Показать подсказки</string>
     <string name="keyboard_next">Следующая клавиатура</string>
-    <string name="keyboard_hex">Диктовка Hex</string>
+    <string name="keyboard_hex">Диктовка Hex ArgoA</string>
     <string name="keyboard_space">Пробел</string>
     <string name="keyboard_period">Точка</string>
     <string name="keyboard_comma">Запятая</string>

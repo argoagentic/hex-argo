@@ -1,19 +1,19 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- The keyboard's own strings, apart from the app's so each can change without the other. Translated into
          Simplified Chinese (values-zh-rCN); see strings.xml for the other languages. -->
-    <string name="keyboard_hint_hold">Hold Hex to talk</string>
+    <string name="keyboard_hint_hold">Hold Hex ArgoA to talk</string>
     <string name="keyboard_hint_password">Dictation off in password fields</string>
-    <string name="keyboard_hint_microphone">Allow the microphone in Hex</string>
+    <string name="keyboard_hint_microphone">Allow the microphone in Hex ArgoA</string>
     <!-- Labs › Keyboard › Hardware keyboard: the strip without keys while a Bluetooth or USB keyboard is attached. -->
-    <string name="keyboard_hint_hardware">Tap Hex or press %1$s to dictate</string>
-    <string name="keyboard_hint_hardware_tap">Tap Hex to dictate</string>
+    <string name="keyboard_hint_hardware">Tap Hex ArgoA or press %1$s to dictate</string>
+    <string name="keyboard_hint_hardware_tap">Tap Hex ArgoA to dictate</string>
     <!-- Labs › Keyboard › Voice-only mode's bar. -->
     <string name="voice_only_hint">Say what you want to type</string>
     <string name="voice_only_listening">Listening…</string>
     <string name="voice_only_unavailable">Dictation can’t start here</string>
     <string name="voice_only_back">Back to your keyboard</string>
-    <!-- Labs › Keyboard › Voice bar from the Hex menu's bar. -->
-    <string name="voice_bar_hint">Tap Hex to talk</string>
+    <!-- Labs › Keyboard › Voice bar from the Hex ArgoA menu's bar. -->
+    <string name="voice_bar_hint">Tap Hex ArgoA to talk</string>
     <string name="voice_bar_show_keyboard">Show keyboard</string>
     <string name="voice_bar_kept">Dictation waiting. Show keyboard to insert it</string>
     <!-- Dictation's notes, the same sentences MicCapture sends (HexKeyboard.speechNote). -->
@@ -42,7 +42,7 @@
          a tap types it at the cursor; the words are never shown. Its ✕ for TalkBack. -->
     <string name="keyboard_kept">Insert dictation</string>
     <string name="keyboard_kept_discard">Discard dictation</string>
-    <string name="keyboard_pane">Hex keyboard, %1$s</string>
+    <string name="keyboard_pane">Hex ArgoA keyboard, %1$s</string>
     <string name="keyboard_shift_on">Shift enabled</string>
     <string name="keyboard_caps_lock_on">Caps lock enabled</string>
     <string name="keyboard_more_characters">Show more characters</string>
@@ -56,8 +56,8 @@
     <string name="keyboard_keep">Keep %1$s</string>
     <string name="keyboard_suggest">Suggest %1$s</string>
     <string name="keyboard_suggest_emoji">Suggest emoji %1$s</string>
-    <string name="keyboard_menu">Hex menu</string>
-    <string name="keyboard_menu_open">Hex menu</string>
+    <string name="keyboard_menu">Hex ArgoA menu</string>
+    <string name="keyboard_menu_open">Hex ArgoA menu</string>
     <string name="keyboard_menu_done">Done</string>
     <string name="keyboard_menu_more" translatable="false">⋯</string>
     <string name="keyboard_numbers_label" translatable="false">\?123</string>
@@ -78,7 +78,7 @@
     <string name="keyboard_tools_show">Show keyboard tools</string>
     <string name="keyboard_tools_hide">Show suggestions</string>
     <string name="keyboard_next">Next keyboard</string>
-    <string name="keyboard_hex">Hex dictation</string>
+    <string name="keyboard_hex">Hex ArgoA dictation</string>
     <string name="keyboard_space">Space</string>
     <string name="keyboard_space_translate" translatable="false">%1$s → English</string>
     <string name="keyboard_period">Period</string>
@@ -143,7 +143,7 @@
     <string name="keyboard_menu_chosen" translatable="false">✓</string>
     <string name="keyboard_menu_arrow" translatable="false">›</string>
     <string name="keyboard_menu_more_value" translatable="false">"%1$s  ›"</string>
-    <!-- Hex's settings › Keyboard. -->
+    <!-- Hex ArgoA's settings › Keyboard. -->
     <string name="settings_auto_capitalisation">Auto-capitalisation</string>
     <string name="settings_auto_capitalisation_detail">Capitalises the start of sentences</string>
     <string name="keyboard_globe">Globe</string>

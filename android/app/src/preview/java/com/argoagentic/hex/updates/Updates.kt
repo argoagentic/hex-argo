@@ -38,10 +38,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.concurrent.Executors
 
-/** Hex Preview's update check, from its channel on GitHub (Play builds have none: src/play). It looks when the
- * app opens and at most once a day from the keyboard. Hex Preview installs nothing itself: Update opens the
+/** Hex ArgoA Preview's update check, from its channel on GitHub (Play builds have none: src/play). It looks when the
+ * app opens and at most once a day from the keyboard. Hex ArgoA Preview installs nothing itself: Update opens the
  * release's APK on GitHub in the browser, which downloads it, and Android's own installer takes it from there,
- * asking the person and accepting only an APK signed with Hex Preview's key. */
+ * asking the person and accepting only an APK signed with Hex ArgoA Preview's key. */
 internal object Updates {
     enum class Problem { Connection, Server }
     sealed interface State {
@@ -53,7 +53,7 @@ internal object Updates {
     }
     private val flow = MutableStateFlow<State>(State.Idle)
     val state = flow.asStateFlow()
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex Preview updates") }
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "Hex ArgoA Preview updates") }
     private val main = Handler(Looper.getMainLooper())
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
@@ -149,7 +149,7 @@ internal object Updates {
                 Spacer(Modifier.height(4.dp))
                 Primary(stringResource(R.string.updates_update)) { update(c) }
                 Label(stringResource(R.string.updates_browser_note), muted = true, size = 13, lines = 5)
-                // Android closes an open keyboard while it replaces the app; Hex Preview stays the chosen one.
+                // Android closes an open keyboard while it replaces the app; Hex ArgoA Preview stays the chosen one.
                 Label(stringResource(R.string.updates_keyboard_note), muted = true, size = 13, lines = 3)
             }
         }

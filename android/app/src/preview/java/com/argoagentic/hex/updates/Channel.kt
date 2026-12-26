@@ -11,7 +11,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import com.argoagentic.hex.R
 
-/** One published Hex Preview build, as latest.json describes it. */
+/** One published Hex ArgoA Preview build, as latest.json describes it. */
 internal data class Release(val code: Long, val name: String, val version: String, val url: String, val size: Long,
                             val sha256: String, val minSdk: Int, val date: String, val notes: List<String>) {
     fun json(): String = JSONObject().put("versionCode", code).put("versionName", name).put("version", version)
@@ -32,7 +32,7 @@ internal data class Release(val code: Long, val name: String, val version: Strin
     }
 }
 
-/** What Hex Preview fetches: latest.json from its channel, only from GitHub over HTTPS (the browser downloads the
+/** What Hex ArgoA Preview fetches: latest.json from its channel, only from GitHub over HTTPS (the browser downloads the
  * APK it names).
  * The requests carry nothing about the person: no identifiers, no settings, a fixed user agent. */
 internal object Channel {

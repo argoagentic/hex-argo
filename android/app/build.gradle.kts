@@ -72,7 +72,7 @@ val requireUploadKey by tasks.registering {
     }
 }
 
-// Hex Preview (the `preview` build type) is signed with its own key, never the Play upload key, read the same way.
+// Hex ArgoA Preview (the `preview` build type) is signed with its own key, never the Play upload key, read the same way.
 val previewProperties = providers.environmentVariable("HEX_ANDROID_PREVIEW_KEYSTORE_PROPERTIES").orNull
     ?.let(::file) ?: File(System.getProperty("user.home"), ".config/hex-android-preview/keystore.properties")
 val previewKey = Properties().apply {
@@ -82,19 +82,15 @@ val requirePreviewKey by tasks.registering {
     doLast {
         check(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !previewKey.getProperty(it).isNullOrBlank() } &&
             previewProperties.parentFile.resolve(previewKey.getProperty("storeFile")).isFile) {
-            "Hex Preview packaging requires the preview keystore and its keystore.properties."
+            "Hex ArgoA Preview packaging requires the preview keystore and its keystore.properties."
         }
     }
 }
-// A Hex Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
+// A Hex ArgoA Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
 // commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
 val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
 val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
-    ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
-// Send feedback's Bellhop report key (gradle.properties, or -PhexFeedbackKey=…): publishable, it can only send feedback
-// to Hex's inbox, and kept out of the source so it can be rotated. Empty: the build has no Send feedback.
-val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEmpty()
-check(feedbackKey.isEmpty() || Regex("bh_pub_[0-9a-f]{64}").matches(feedbackKey)) { "hexFeedbackKey must be a Bellhop report key (bh_pub_…)" }
+    ?: "https://raw.githubusercontent.com/argoagentic/hex-argo/android-preview/latest.json"
 
 android {
     namespace = "com.argoagentic.hex"
@@ -105,10 +101,9 @@ android {
         applicationId = "com.argoagentic.hex"
         minSdk = 31
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.12"
-        buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
-        // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
+        versionCode = 13
+        versionName = "0.2.13"
+        // Labs › Diagnostics: Hex ArgoA Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
@@ -144,7 +139,7 @@ android {
             signingConfig = signingConfigs.getByName("upload")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // Hex Preview: the release build as an APK outside Google Play, beside the Play app, with its own updater
+        // Hex ArgoA Preview: the release build as an APK outside Google Play, beside the Play app, with its own updater
         // (src/preview). Play builds get src/play's empty one: Google Play forbids an app updating itself.
         create("preview") {
             initWith(getByName("release"))

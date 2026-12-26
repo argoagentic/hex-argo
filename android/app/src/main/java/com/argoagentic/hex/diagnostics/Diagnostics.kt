@@ -200,7 +200,7 @@ internal object Diagnostics {
         val channel = when (BuildConfig.BUILD_TYPE) { "preview" -> "preview"; "release" -> "play"; else -> BuildConfig.BUILD_TYPE }
         val library = runCatching { libraryLabel(Whisper.library()) }.getOrDefault("speech library didn't load")
         return listOf(
-            "Build: Hex ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}), $channel",
+            "Build: Hex ArgoA ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}), $channel",
             // Build.ID is the public build number every phone on that release shares; Build.DISPLAY can carry a self-built
             // ROM's builder name, so it isn't used.
             "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
@@ -346,16 +346,16 @@ internal fun hapticsLines(h: HapticsFacts): List<String> {
     fun yes(value: Boolean) = if (value) "yes" else "no"
     fun onOff(stored: String) = when (stored) { "1" -> "on"; "0" -> "off"; else -> stored }
     // Shown for information: Hex doesn't follow Android's Keyboard vibration value (KeyHaptics' vibrates()).
-    val keyboard = if (h.keyboardSettingHere) "${onOff(h.keyboardValue)} (Hex doesn't follow it)"
+    val keyboard = if (h.keyboardSettingHere) "${onOff(h.keyboardValue)} (Hex ArgoA doesn't follow it)"
         else "this phone has none (stored value ${h.keyboardValue})"
     val ringer = when (h.soundMode) { "sound" -> "sound on"; "vibrate" -> "vibrate only"; else -> h.soundMode }
     // The same rule as KeyHaptics' vibrates(): Hex's own switch alone.
-    val stopper = if (h.hex) null else "Hex's Haptics switch is off"
+    val stopper = if (h.hex) null else "Hex ArgoA's Haptics switch is off"
     return listOf(
-        "Hex's Haptics switch: ${if (h.hex) "on" else "off"}",
+        "Hex ArgoA's Haptics switch: ${if (h.hex) "on" else "off"}",
         "Keyboard vibration switch: $keyboard",
         "Touch feedback: ${onOff(h.touchFeedback)}, strength ${h.touchStrength}; ringer: $ringer",
-        "So Hex asks the phone to vibrate on a key press: " + if (stopper == null) "yes" else "no, because $stopper",
+        "So Hex ArgoA asks the phone to vibrate on a key press: " + if (stopper == null) "yes" else "no, because $stopper",
         "Your phone says it can play: click ${h.click}, tick ${h.tick}, strength control ${yes(h.strength)}" +
             if (h.vibrator) "" else " (it reports no vibrator)",
     )
@@ -391,7 +391,7 @@ internal fun tapLines(words: TapWords, plays: List<Pair<Tap, TapPlay>>): List<St
 /** A count stuck at 0 while typing means Hex's gate stopped the taps; a climbing count with nothing felt means Android or
  * the phone dropped them. */
 internal fun tapCountLine(asked: Int, stopped: Int) =
-    "Taps Hex asked for: $asked, stopped by Hex's settings: $stopped (since Hex last started)"
+    "Taps Hex ArgoA asked for: $asked, stopped by Hex ArgoA's settings: $stopped (since Hex ArgoA last started)"
 
 /** "0-3,6" for 0, 1, 2, 3 and 6. */
 internal fun cpuRanges(cpus: Collection<Int>): String {
@@ -483,7 +483,7 @@ internal fun modelChoiceLines(on: Boolean, offByHand: Boolean, fastEnglish: Bool
         state.decided -> "chose faster English dictation for this phone on ${java.time.LocalDate.ofEpochDay(state.decidedDay!!)}, " +
             "median ${n(state.decidedMedian ?: 0.0)} s of decoding per second of speech over the last ${state.ratios.size} " +
             "dictations counted$ratios (threshold $threshold)" + if (offByHand) "; faster English dictation since turned off by hand, so it stays off" else ""
-        offByHand -> "faster English dictation was turned off by hand, so Hex doesn't choose it; nothing is measured"
+        offByHand -> "faster English dictation was turned off by hand, so Hex ArgoA doesn't choose it; nothing is measured"
         fastEnglish -> "faster English dictation is already on, so nothing is measured"
         else -> (if (median == null) "no dictation counted yet" else "median ${n(median)} s of decoding per second of speech over the last " +
             "${state.ratios.size} of ${ModelChoice.SAMPLES} dictations needed$ratios") + " (threshold $threshold); " +
@@ -575,10 +575,10 @@ internal fun ranOn(ran: RanOn) = when (ran) {
     RanOn.GigaamFailed -> "standard dictation, after GigaAM v4 failed (its try is in the decode's time)"
 }
 
-/** The last real dictation's durations (MicCapture's [DictationTimes]), or that there was none since Hex started. */
+/** The last real dictation's durations (MicCapture's [DictationTimes]), or that there was none since Hex ArgoA started. */
 internal fun lastDictationLines(t: DictationTimes?): String = buildString {
-    append("Last dictation (durations only, held in memory until Hex's process ends; a dictation discarded with ✕ isn't counted; nothing said or typed):")
-    if (t == null) { append(" none since Hex started\n"); return@buildString }
+    append("Last dictation (durations only, held in memory until Hex ArgoA's process ends; a dictation discarded with ✕ isn't counted; nothing said or typed):")
+    if (t == null) { append(" none since Hex ArgoA started\n"); return@buildString }
     append('\n')
     val mark = if (t.tick) "✓" else "the 1-minute stop"
     append(when (t.place) {
@@ -641,7 +641,7 @@ internal fun languageWords(c: LanguageChoice, keptMs: Long): String = buildStrin
 /** The text the page shows and Copy copies. */
 internal fun report(facts: List<String>?, app: Diagnostics.Speed, keyboard: Diagnostics.Speed, taps: String? = null,
                     last: DictationTimes? = null): String = buildString {
-    append("Hex diagnostics\n")
+    append("Hex ArgoA diagnostics\n")
     facts?.forEach { append(it).append('\n') }
     if (taps != null) append(taps).append('\n')
     append('\n').append(lastDictationLines(last))

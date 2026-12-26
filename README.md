@@ -27,7 +27,7 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.12.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+1. Download `hex-argo-android-0.2.13.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
 2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. On first use, download the offline Russian correction model (about 135 MB) when Settings → Text check or `✨` offers it.
 3. Fix text:
    - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
@@ -53,6 +53,8 @@ You can also check the container manually:
 - `resources/audio/sounds/`, `tests/fixtures/hex-words/`, `ios/HEXShared/FullKeyboard/Emoji/emoji-index-en.txt`: fixtures the Android build and unit tests read.
 - `.github/workflows/publish-image.yml`: builds and publishes `ghcr.io/argoagentic/hex-argo:latest`.
 
+The Docker image downloads the upstream Hex 3.9.1 Linux binary (MIT) from GitHub releases at build time. Android builds fetch whisper.cpp from ggml-org and transcribe.cpp (MIT, upstream anomalyco/transcribe.cpp) from this project's mirrored release deps-transcribe-cpp-e5570b1.
+
 ## Docker details
 
 The Docker container is named `hex-argo`, uses volume `hex-argo-data`, and exposes the API on `127.0.0.1:47800`. The first start imports GigaAM v4 into the volume. After that the container works without the Internet. The container has restart policy `unless-stopped`, so Docker Desktop starts it again after reboot.
@@ -61,7 +63,7 @@ The Windows bridge uses `onnxruntime` only for text correction and `sounddevice`
 
 ## Android
 
-The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `Hex ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL.
+The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `Hex ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL. Settings ? Send feedback opens the project's GitHub Issues in the browser; the app does not upload feedback.
 
 Clipboard history is stored only on the phone in the app's no-backup folder. It skips clips marked sensitive, Hex's own copies, copies made in password or no-learning fields, and keeps unpinned texts for one hour (up to the configured depth, 10 by default).
 
@@ -102,7 +104,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.12.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+1. Скачайте `hex-argo-android-0.2.13.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
 2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. При первом использовании скачайте офлайн-модель проверки русского текста (около 135 МБ), когда её предложат «Настройки → Проверка текста» или кнопка `✨`.
 3. Исправление текста:
    - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;
