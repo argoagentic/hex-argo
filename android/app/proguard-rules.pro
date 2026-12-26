@@ -5,6 +5,11 @@
 -keep class ly.anoma.hex.speech.Parakeet {
     native <methods>;
 }
+# libonnxruntime4j_jni resolves OrtSession, OnnxTensor and OnnxValue classes and members by name from JNI.
+-keep class ai.onnxruntime.** { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
 
 # Drop diagnostic calls from managed release code, including dependencies.
 -assumenosideeffects class android.util.Log {
