@@ -27,7 +27,7 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.13.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+1. Download `hex-argo-android-0.2.14.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
 2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. On first use, download the offline Russian correction model (about 135 MB) when Settings → Text check or `✨` offers it.
 3. Fix text:
    - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
@@ -104,7 +104,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.13.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+1. Скачайте `hex-argo-android-0.2.14.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
 2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. При первом использовании скачайте офлайн-модель проверки русского текста (около 135 МБ), когда её предложат «Настройки → Проверка текста» или кнопка `✨`.
 3. Исправление текста:
    - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;

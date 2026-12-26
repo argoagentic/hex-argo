@@ -1,6 +1,6 @@
 Hex ArgoA privacy policy
 
-Hex ArgoA is an Android keyboard, dictation app and Russian text checker built from the open-source Hex ArgoA project. It keeps your voice, keyboard input, clipboard history and learned words on this phone. It has no accounts, ads, tracking or analytics.
+Hex ArgoA is an Android keyboard, dictation app and Russian text checker built from the open-source Hex project. It keeps your voice, keyboard input, clipboard history and learned words on this phone. It has no accounts, ads, tracking or analytics.
 
 Dictation and typing
 
@@ -8,7 +8,7 @@ Speech recognition runs on this phone. Hex ArgoA does not upload your voice, rec
 
 Text check
 
-The Russian spelling and punctuation model is downloaded once over HTTPS from the Hex ArgoA releases on GitHub and then runs offline. The text you check stays on the phone.
+The Russian spelling and punctuation model is downloaded once over HTTPS from this project's releases on GitHub and then runs offline. The text you check stays on the phone.
 
 Clipboard history
 
