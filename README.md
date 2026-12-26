@@ -1,8 +1,8 @@
-# Hex fork: GigaAM v4 in Docker for Windows
+# Hex Argo: GigaAM v4 dictation and Russian text fix for Windows and Android
 
 This is a fork of the [anomalyco/hex](https://github.com/anomalyco/hex/) project.
 
-The fork gives you local speech dictation and local Russian text correction on Windows. Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container. A Python bridge on Windows records your voice, inserts the transcript, and shows a popup `Исправить` / `Fix spelling` button when you select text.
+The fork gives you local speech dictation and local Russian text correction on Windows and Android. On Windows, Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container; a Python bridge records your voice, inserts the transcript, and shows a popup `Fix spelling` / `Исправить` button when you select text. On Android, the app provides the Hex keyboard with `✨` text correction for selected text, clipboard history and an offline text editor.
 
 ## Requirements
 
@@ -25,6 +25,16 @@ You can also check the container manually:
 %UserProfile%\hex-argo\windows\check-hex-dictation.cmd --prepare
 ```
 
+## Quick start for Android
+
+1. Download `hex-argo-android-0.2.8.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. On first use, download the offline Russian correction model (about 135 MB) when Settings → Text check or `✨` offers it.
+3. Fix text:
+   - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
+   - tap `📋` in the strip to open the last copied texts (10 by default; Settings → Keyboard → Clipboard history depth changes the count) and tap one to insert it at the cursor;
+   - open Settings → Text check to paste or type text, fix it and copy the result;
+   - share text to Hex Argo through Android's share sheet, or choose `Fix spelling` in the text selection menu of apps that support Android's text actions.
+
 ## Что умеет
 
 - Локальная диктовка по удержанию левого `Alt`: Hex 3.9.1 и GigaAM v4 Q8_0 в Docker-контейнере, захват микрофона и вставка текста в Windows-мосте.
@@ -32,13 +42,15 @@ You can also check the container manually:
 - Всплывающая кнопка `Исправить` после выделения текста мышью в любом окне Windows. Если окно не отдаёт выделенный текст, пункт остаётся недоступен для этого окна.
 - Лёгкий Docker-образ: только Hex, модель, минимальные runtime-библиотеки и TCP-прокси на C. Python, curl и CA-сертификаты из контейнера убраны.
 - Звуки старта и остановки записи, значок в трее, меню «Открыть лог» и «Выход».
-- Пустые каталоги `android/` и `ios/` зарезервированы для будущих мобильных приложений. Android-приложение пока не опубликовано: сначала нужна подпись.
+- Android-приложение: клавиатура Hex с кнопкой `✨` «Исправить» для выделенного текста, кнопка `📋` с историей последних копий, редактор «Проверка текста», приём текста через «Поделиться» и пункт «Исправить» в меню выделения там, где его поддерживает приложение. Модель `sage-fredt5` ONNX int8 скачивается в приложение один раз (около 135 МБ) и работает без интернета.
+- Подписанный APK публикуется в Releases; исходники Android лежат в `android/`.
 
 ## Project structure
 
 - `docker/`: `Dockerfile`, `docker-compose.yml`, `entrypoint.sh`, `proxy.c`, `.dockerignore`.
 - `windows/`: `hex_hotkey.py`, `text_correct.py`, `text_fix_ui.py`, `start-hex-dictation.cmd`, `check-hex-dictation.cmd`, `ensure-container.cmd`, `hex.ico`, `sounds/`.
-- `android/`, `ios/`: placeholders for future mobile apps.
+- `android/`: Android app source (Hex keyboard, local text correction, clipboard history, Android Gradle project).
+- `resources/audio/sounds/`, `tests/fixtures/hex-words/`, `ios/HEXShared/FullKeyboard/Emoji/emoji-index-en.txt`: fixtures the Android build and unit tests read.
 - `.github/workflows/publish-image.yml`: builds and publishes `ghcr.io/argoagentic/hex-argo:latest`.
 
 ## Docker details
@@ -47,9 +59,13 @@ The Docker container is named `hex-argo`, uses volume `hex-argo-data`, and expos
 
 The Windows bridge uses `onnxruntime` only for text correction and `sounddevice` (PortAudio WASAPI) as the modern audio capture fallback. Dictation first tries WinMM (`waveIn`). If the driver rejects it, for example Realtek/Intel SST returns error 11, the bridge automatically switches to WASAPI and converts the recording to 16 kHz mono. Use `--backend auto|winmm|wasapi|browser` to choose the backend and `windows\check-microphone.cmd` to see whether the old WinMM or new WASAPI path is used. If corporate policy permits microphone capture only for the browser (and DION), the installer saves the browser backend: choose «Микрофон в браузере» in the tray menu or open `http://127.0.0.1:47801/` in Edge/Chrome, allow the microphone once and keep the tab open (it can be minimized). Audio goes only to `127.0.0.1`. If DION is running, exit it completely: it may hold the microphone exclusively. The local model is `ai-forever/sage-fredt5-distilled-95m` (MIT, 95M parameters, ONNX int8, about 135 MB compressed). The archive contains the model in `%UserProfile%\hex-argo\model`.
 
-## Android and iOS
+## Android
 
-The `android/` and `ios/` folders are empty on purpose. Android keyboard and text correction code stays in a local branch until it has a release signing key. iOS support is a future task.
+The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL.
+
+Clipboard history is stored only on the phone in the app's no-backup folder. It skips clips marked sensitive, Hex's own copies, copies made in password or no-learning fields, and keeps unpinned texts for one hour (up to the configured depth, 10 by default).
+
+iOS is not built; only the emoji index fixture needed by Android unit tests is kept under `ios/`.
 
 ## Upstream
 
@@ -57,11 +73,11 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ---
 
-# Hex fork: GigaAM v4 в Docker для Windows
+# Hex Argo: GigaAM v4 для Windows и Android
 
 Это форк проекта [anomalyco/hex](https://github.com/anomalyco/hex/).
 
-Форк даёт локальную диктовку и локальную проверку русского текста на Windows. Hex 3.9.1 и модель GigaAM v4 работают в лёгком Docker-контейнере. Python-мост на Windows записывает голос, вставляет текст и показывает всплывающую кнопку `Исправить` при выделении текста.
+Форк даёт локальную диктовку и локальную проверку русского текста на Windows и Android. На Windows Hex 3.9.1 и модель GigaAM v4 работают в лёгком Docker-контейнере, Python-мост записывает голос, вставляет текст и показывает всплывающую кнопку `Исправить` при выделении текста. На Android приложение добавляет клавиатуру Hex с кнопкой `✨` «Исправить» для выделенного текста, историей буфера обмена и офлайн-редактором «Проверка текста».
 
 ## Требования
 
@@ -84,6 +100,16 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 %UserProfile%\hex-argo\windows\check-hex-dictation.cmd --prepare
 ```
 
+## Быстрый старт для Android
+
+1. Скачайте `hex-argo-android-0.2.8.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. При первом использовании скачайте офлайн-модель проверки русского текста (около 135 МБ), когда её предложат «Настройки → Проверка текста» или кнопка `✨`.
+3. Исправление текста:
+   - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;
+   - нажмите `📋` в полосе клавиатуры, чтобы открыть последние скопированные тексты (по умолчанию 10; «Настройки → Клавиатура → Глубина истории буфера» меняет число), и нажмите на нужный, чтобы вставить его в позицию курсора;
+   - откройте «Настройки → Проверка текста», чтобы вставить или ввести текст, исправить его и скопировать результат;
+   - отправьте текст в Hex Argo через «Поделиться» или выберите «Исправить» в меню выделения в приложениях, которые поддерживают системные действия с текстом.
+
 ## Описание проекта
 
 ### Назначение
@@ -98,7 +124,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 Папка `windows` содержит мост, проверку текста, всплывающее окно, значок трея и звуки. Мост использует левый `Alt`. Он записывает звук через API микрофона Windows. Он отправляет WAV-файл в контейнер. Он кладёт текст в буфер обмена и вставляет его через `Ctrl+V`. При выделении текста мост читает выделение, проверяет его локальной моделью и показывает кнопку «Исправить». После подтверждения мост заменяет выделение исправленным текстом.
 
-Папки `android` и `ios` пустые. Они зарезервированы для будущих мобильных приложений. Android-приложение пока не опубликовано: сначала нужна подпись.
+Папка `android` содержит исходники Android-приложения: клавиатуру Hex, локальную проверку текста через ONNX Runtime и историю буфера обмена. Подписанный APK публикуется в Releases. История буфера обмена хранится только на телефоне в no-backup папке приложения, пропускает чувствительные копии, пароли и поля с запретом обучения, а незакреплённые тексты хранятся час (до выбранной глубины, по умолчанию 10). Папка `ios` не собирается; в ней лежит только файл индекса эмодзи для юнит-тестов Android.
 
 ### Работа
 

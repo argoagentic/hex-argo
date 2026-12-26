@@ -1,0 +1,26 @@
+<resources>
+    <string name="text_fix_label">Исправить</string>
+    <string name="text_fix_title">Проверка текста</string>
+    <string name="text_fix_download_detail">Модель русской орфографии и пунктуации скачивается один раз и работает без интернета. Размер около 135 МБ.</string>
+    <string name="text_fix_download">Скачать модель</string>
+    <string name="text_fix_downloading">Загрузка: %1$d%%</string>
+    <string name="text_fix_correcting">Проверяю текст…</string>
+    <string name="text_fix_original">Исходный текст</string>
+    <string name="text_fix_corrected">Исправленный текст</string>
+    <string name="text_fix_apply">Применить</string>
+    <string name="text_fix_cancel">Отмена</string>
+    <string name="text_fix_done">Готово</string>
+    <string name="text_fix_retry">Повторить</string>
+    <string name="text_fix_no_changes">Ошибок не найдено.</string>
+    <string name="text_fix_action">Исправить</string>
+    <string name="text_fix_editor_hint">Вставьте или введите текст и исправьте его. Исправленный текст копируется в буфер обмена.</string>
+    <string name="text_fix_field_label">Текст</string>
+    <string name="text_fix_paste">Вставить из буфера</string>
+    <string name="text_fix_insert">Вставить текст</string>
+    <string name="text_fix_copied_notice">Выделение изменилось. Исправленный текст скопирован.</string>
+    <string name="text_fix_select_first">Выделите текст для исправления</string>
+    <string name="text_fix_share_copied">Исправленный текст скопирован. Вставьте его вместо старого.</string>
+    <string name="text_fix_ready">Модель проверки текста скачана и готова.</string>
+    <string name="text_fix_error">Не удалось проверить текст.</string>
+    <string name="text_fix_settings">Проверка текста</string>
+</resources>

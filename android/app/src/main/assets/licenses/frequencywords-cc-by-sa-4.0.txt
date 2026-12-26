@@ -1,0 +1,13 @@
+Russian keyboard typing model (ru.hextm, ru.valid):
+derived from the Russian frequency list in FrequencyWords
+(https://github.com/hermitdave/FrequencyWords, content/2018/ru/ru_full.txt),
+Copyright (c) 2016 Hermit Dave and contributors.
+
+Content license: Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+Code license: MIT License.
+
+Changes: lowercased and filtered to Cyrillic words, selected the top 150,000
+words for the HXTM v3 unigram model, wrote the next 100,000 words to the
+validity list, and quantized probabilities to costs. The derived Russian
+model files are distributed under CC BY-SA 4.0.

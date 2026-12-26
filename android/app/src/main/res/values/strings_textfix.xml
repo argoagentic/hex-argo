@@ -1,0 +1,26 @@
+<resources>
+    <string name="text_fix_label">Fix spelling</string>
+    <string name="text_fix_title">Text check</string>
+    <string name="text_fix_download_detail">The Russian spelling and punctuation model is downloaded once and works offline. Size is about 135 MB.</string>
+    <string name="text_fix_download">Download model</string>
+    <string name="text_fix_downloading">Downloading: %1$d%%</string>
+    <string name="text_fix_correcting">Checking text…</string>
+    <string name="text_fix_original">Original text</string>
+    <string name="text_fix_corrected">Corrected text</string>
+    <string name="text_fix_apply">Apply</string>
+    <string name="text_fix_cancel">Cancel</string>
+    <string name="text_fix_done">Done</string>
+    <string name="text_fix_retry">Retry</string>
+    <string name="text_fix_no_changes">No errors found.</string>
+    <string name="text_fix_action">Fix spelling</string>
+    <string name="text_fix_editor_hint">Paste or type text, then fix it. The corrected text is copied to the clipboard.</string>
+    <string name="text_fix_field_label">Text</string>
+    <string name="text_fix_paste">Paste from clipboard</string>
+    <string name="text_fix_insert">Insert text</string>
+    <string name="text_fix_copied_notice">Selection changed. The corrected text is copied.</string>
+    <string name="text_fix_select_first">Select text to fix</string>
+    <string name="text_fix_share_copied">The corrected text is copied. Paste it instead of the old text.</string>
+    <string name="text_fix_ready">The text check model is downloaded and ready.</string>
+    <string name="text_fix_error">Could not check the text.</string>
+    <string name="text_fix_settings">Text check</string>
+</resources>
