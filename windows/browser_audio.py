@@ -16,7 +16,7 @@ HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hex Argo microphone</title>
+<title>Hex ArgoA microphone</title>
 <style>
 body { font-family: Segoe UI, Arial, sans-serif; background: #f4f4f5; color: #18181b; margin: 0; padding: 32px; }
 main { max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #d4d4d8; border-radius: 12px; padding: 24px; }
@@ -26,7 +26,7 @@ p { line-height: 1.5; }
 </head>
 <body>
 <main>
-<h2>Hex Argo — микрофон через браузер</h2>
+<h2>Hex ArgoA — микрофон через браузер</h2>
 <p>Нажмите «Включить микрофон» и разрешите доступ. Окно можно свернуть, но вкладку не закрывайте: звук идёт только на этот компьютер.</p>
 <p id="status">Микрофон ещё не включён.</p>
 <button id="start">Включить микрофон</button>

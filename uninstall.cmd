@@ -7,7 +7,7 @@ set "QUIET="
 if /I "%~1"=="/y" set "QUIET=1"
 if /I "%~1"=="/quiet" set "QUIET=1"
 
-echo === Hex Argo uninstall ===
+echo === Hex ArgoA uninstall ===
 echo This removes:
 echo   - bridge and text model: %DEST%
 echo   - logs and audio config: %LOCALAPPDATA%\hex-hotkey
@@ -21,12 +21,12 @@ pause
 exit /b 0
 
 :proceed
-echo Stopping Hex Argo processes...
+echo Stopping Hex ArgoA processes...
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*%DEST%\windows\hex_hotkey.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
 ping -n 2 127.0.0.1 >nul 2>&1
 
 echo Removing shortcuts...
-powershell -NoProfile -Command "foreach($d in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Startup'))) { if ($d) { $p = Join-Path $d 'Hex Argo.lnk'; if (Test-Path $p) { Remove-Item $p -Force -ErrorAction SilentlyContinue } } }"
+powershell -NoProfile -Command "foreach($d in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Startup'))) { if ($d) { $p = Join-Path $d 'Hex ArgoA.lnk'; $old = Join-Path $d 'Hex Argo.lnk'; if (Test-Path $old) { Remove-Item $old -Force -ErrorAction SilentlyContinue }; if (Test-Path $p) { Remove-Item $p -Force -ErrorAction SilentlyContinue } } }"
 
 where docker >nul 2>&1
 if not errorlevel 1 (
@@ -44,9 +44,9 @@ if exist "%LOCALAPPDATA%\hex-argo" rmdir /s /q "%LOCALAPPDATA%\hex-argo"
 
 echo.
 if exist "%DEST%" (
-    echo WARNING: some files in %DEST% could not be removed. Close Hex Argo and run uninstall.cmd again.
+    echo WARNING: some files in %DEST% could not be removed. Close Hex ArgoA and run uninstall.cmd again.
 ) else (
-    echo Hex Argo uninstalled. Docker image ghcr.io/argoagentic/hex-argo:latest was kept for faster reinstall.
+    echo Hex ArgoA uninstalled. Docker image ghcr.io/argoagentic/hex-argo:latest was kept for faster reinstall.
 )
 if not defined QUIET pause
 endlocal

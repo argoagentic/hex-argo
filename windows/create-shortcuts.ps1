@@ -14,13 +14,13 @@ $folders = @(
 foreach ($folder in $folders) {
     if ([string]::IsNullOrWhiteSpace($folder)) { continue }
     New-Item -ItemType Directory -Force -Path $folder | Out-Null
-    $path = Join-Path $folder 'Hex Argo.lnk'
+    $path = Join-Path $folder 'Hex ArgoA.lnk'
     $shortcut = $shell.CreateShortcut($path)
     $shortcut.TargetPath = $target
     $shortcut.WorkingDirectory = $Root
     $shortcut.IconLocation = $icon
     $shortcut.WindowStyle = 7
-    $shortcut.Description = 'Hex Argo'
+    $shortcut.Description = 'Hex ArgoA'
     $shortcut.Save()
     Write-Output "Shortcut: $path"
 }

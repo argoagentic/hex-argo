@@ -1,4 +1,4 @@
-# Hex Argo: GigaAM v4 dictation and Russian text fix for Windows and Android
+# Hex ArgoA: GigaAM v4 dictation and Russian text fix for Windows and Android
 
 This is a fork of the [anomalyco/hex](https://github.com/anomalyco/hex/) project.
 
@@ -12,11 +12,11 @@ The fork gives you local speech dictation and local Russian text correction on W
 
 ## Quick start for Windows (3 steps)
 
-1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, starts the `hex-argo` container with `docker run` (no Docker Compose), creates `Hex Argo` shortcuts in the Start menu, Desktop and Startup, and enables Docker Desktop autostart. It checks the Python version and tries to install `onnxruntime` and `sounddevice`; if that fails, dictation still works and the script shows the required Python version. To remove the previous installation before installing again, run `uninstall.cmd` from the archive root; `uninstall.cmd /y` runs without confirmation and keeps the Docker image for faster reinstall. On repeat runs it compares the installed and archive versions, updates app files, model files, Python/onnxruntime/sounddevice, the Docker image and the container, and keeps the container when its image is already up to date. During every install it probes audio devices, picks the working backend and format, reports whether old WinMM or new WASAPI is used, and writes `audio-config.json`; reinstall repeats the probe for the current devices. You can also pull the image manually:
+1. Download `hex-argo-windows.zip` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and run `install.cmd` inside the archive. The script deploys files to `%UserProfile%\hex-argo`, pulls the Docker image, starts the `hex-argo` container with `docker run` (no Docker Compose), creates `Hex ArgoA` shortcuts in the Start menu, Desktop and Startup, and enables Docker Desktop autostart. It checks the Python version and tries to install `onnxruntime` and `sounddevice`; if that fails, dictation still works and the script shows the required Python version. To remove the previous installation before installing again, run `uninstall.cmd` from the archive root; `uninstall.cmd /y` runs without confirmation and keeps the Docker image for faster reinstall. On repeat runs it compares the installed and archive versions, updates app files, model files, Python/onnxruntime/sounddevice, the Docker image and the container, and keeps the container when its image is already up to date. During every install it probes audio devices, picks the working backend and format, reports whether old WinMM or new WASAPI is used, and writes `audio-config.json`; reinstall repeats the probe for the current devices. You can also pull the image manually:
    ```powershell
    docker pull ghcr.io/argoagentic/hex-argo:latest
    ```
-2. Start the bridge and dictate: use the `Hex Argo` shortcut or run `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. The container and the app start automatically after reboot. Hold the left `Alt` key, speak in Russian, and release the key. The bridge inserts the text into the active window. A tray icon shows the bridge status. `Alt+Shift` switches the keyboard layout as usual; dictation is cancelled for that chord.
+2. Start the bridge and dictate: use the `Hex ArgoA` shortcut or run `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. The container and the app start automatically after reboot. Hold the left `Alt` key, speak in Russian, and release the key. The bridge inserts the text into the active window. A tray icon shows the bridge status. `Alt+Shift` switches the keyboard layout as usual; dictation is cancelled for that chord.
 3. Select text in any window, for example in a browser, Notepad, or Word. Click the popup `Fix spelling` / `Исправить` button. Check the original and corrected text, then click `Apply` / `Применить`. The corrected text replaces the selection only after confirmation.
 
 You can also check the container manually:
@@ -27,13 +27,13 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.10.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+1. Download `hex-argo-android-0.2.11.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
 2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. On first use, download the offline Russian correction model (about 135 MB) when Settings → Text check or `✨` offers it.
 3. Fix text:
    - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
    - tap `📋` in the strip to open the last copied texts (10 by default; Settings → Keyboard → Clipboard history depth changes the count) and tap one to insert it at the cursor;
    - open Settings → Text check to paste or type text, fix it and copy the result;
-   - share text to Hex Argo through Android's share sheet, or choose `Fix spelling` in the text selection menu of apps that support Android's text actions.
+   - share text to Hex ArgoA through Android's share sheet, or choose `Fix spelling` in the text selection menu of apps that support Android's text actions.
 
 ## Что умеет
 
@@ -61,7 +61,7 @@ The Windows bridge uses `onnxruntime` only for text correction and `sounddevice`
 
 ## Android
 
-The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `HEX ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL.
+The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `Hex ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL.
 
 Clipboard history is stored only on the phone in the app's no-backup folder. It skips clips marked sensitive, Hex's own copies, copies made in password or no-learning fields, and keeps unpinned texts for one hour (up to the configured depth, 10 by default).
 
@@ -73,7 +73,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ---
 
-# Hex Argo: GigaAM v4 для Windows и Android
+# Hex ArgoA: GigaAM v4 для Windows и Android
 
 Это форк проекта [anomalyco/hex](https://github.com/anomalyco/hex/).
 
@@ -87,11 +87,11 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Windows (3 шага)
 
-1. Скачайте `hex-argo-windows.zip` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и запустите `install.cmd` из архива. Скрипт разворачивает файлы в `%UserProfile%\hex-argo`, скачивает Docker-образ, запускает контейнер `hex-argo` командой `docker run` без Docker Compose, создаёт ярлыки «Hex Argo» в меню «Пуск», на рабочем столе и в автозагрузке, включает автозапуск Docker Desktop. Он проверяет версию Python и пробует поставить `onnxruntime` и `sounddevice`; если не получается, диктовка работает, а скрипт пишет нужную версию Python. Чтобы удалить предыдущую установку перед новой, запустите `uninstall.cmd` из корня архива; `uninstall.cmd /y` работает без подтверждения и оставляет Docker-образ для быстрой переустановки. При повторном запуске скрипт сравнивает установленную версию с версией архива, обновляет файлы приложения, модели, Python/onnxruntime/sounddevice, Docker-образ и контейнер, а при актуальном образе оставляет контейнер как есть. При каждой установке он проверяет звуковые устройства, подбирает рабочий драйвер и формат записи, пишет, какой используется — старый WinMM или новый WASAPI, и сохраняет `audio-config.json`; переустановка заново подбирает параметры под текущие устройства. Скачать образ вручную:
+1. Скачайте `hex-argo-windows.zip` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и запустите `install.cmd` из архива. Скрипт разворачивает файлы в `%UserProfile%\hex-argo`, скачивает Docker-образ, запускает контейнер `hex-argo` командой `docker run` без Docker Compose, создаёт ярлыки «Hex ArgoA» в меню «Пуск», на рабочем столе и в автозагрузке, включает автозапуск Docker Desktop. Он проверяет версию Python и пробует поставить `onnxruntime` и `sounddevice`; если не получается, диктовка работает, а скрипт пишет нужную версию Python. Чтобы удалить предыдущую установку перед новой, запустите `uninstall.cmd` из корня архива; `uninstall.cmd /y` работает без подтверждения и оставляет Docker-образ для быстрой переустановки. При повторном запуске скрипт сравнивает установленную версию с версией архива, обновляет файлы приложения, модели, Python/onnxruntime/sounddevice, Docker-образ и контейнер, а при актуальном образе оставляет контейнер как есть. При каждой установке он проверяет звуковые устройства, подбирает рабочий драйвер и формат записи, пишет, какой используется — старый WinMM или новый WASAPI, и сохраняет `audio-config.json`; переустановка заново подбирает параметры под текущие устройства. Скачать образ вручную:
    ```powershell
    docker pull ghcr.io/argoagentic/hex-argo:latest
    ```
-2. Запустите мост и продиктуйте: через ярлык «Hex Argo» или `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Контейнер и приложение запускаются автоматически после перезагрузки. Удерживайте левый `Alt`, говорите по-русски, отпустите клавишу. Мост вставит текст в активное окно. Значок в трее показывает состояние моста. `Alt+Shift` переключает раскладку как обычно; диктовка для этого сочетания отменяется.
+2. Запустите мост и продиктуйте: через ярлык «Hex ArgoA» или `%UserProfile%\hex-argo\windows\start-hex-dictation.cmd`. Контейнер и приложение запускаются автоматически после перезагрузки. Удерживайте левый `Alt`, говорите по-русски, отпустите клавишу. Мост вставит текст в активное окно. Значок в трее показывает состояние моста. `Alt+Shift` переключает раскладку как обычно; диктовка для этого сочетания отменяется.
 3. Выделите текст в любом окне: в браузере, Блокноте или Word. Нажмите всплывающую кнопку `Исправить`. Проверьте исходный и исправленный текст и нажмите «Применить». Исправленный текст заменит выделение только после подтверждения.
 
 Проверка контейнера вручную:
@@ -102,13 +102,13 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.10.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+1. Скачайте `hex-argo-android-0.2.11.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
 2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. При первом использовании скачайте офлайн-модель проверки русского текста (около 135 МБ), когда её предложат «Настройки → Проверка текста» или кнопка `✨`.
 3. Исправление текста:
    - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;
    - нажмите `📋` в полосе клавиатуры, чтобы открыть последние скопированные тексты (по умолчанию 10; «Настройки → Клавиатура → Глубина истории буфера» меняет число), и нажмите на нужный, чтобы вставить его в позицию курсора;
    - откройте «Настройки → Проверка текста», чтобы вставить или ввести текст, исправить его и скопировать результат;
-   - отправьте текст в Hex Argo через «Поделиться» или выберите «Исправить» в меню выделения в приложениях, которые поддерживают системные действия с текстом.
+   - отправьте текст в Hex ArgoA через «Поделиться» или выберите «Исправить» в меню выделения в приложениях, которые поддерживают системные действия с текстом.
 
 ## Описание проекта
 
@@ -124,7 +124,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 Папка `windows` содержит мост, проверку текста, всплывающее окно, значок трея и звуки. Мост использует левый `Alt`. Он записывает звук через API микрофона Windows. Он отправляет WAV-файл в контейнер. Он кладёт текст в буфер обмена и вставляет его через `Ctrl+V`. При выделении текста мост читает выделение, проверяет его локальной моделью и показывает кнопку «Исправить». После подтверждения мост заменяет выделение исправленным текстом.
 
-Папка `android` содержит исходники Android-приложения: клавиатуру Hex, локальную проверку текста через ONNX Runtime и историю буфера обмена. Название приложения — `HEX ArgoA`, applicationId — `com.argoagentic.hex`, поэтому оно ставится рядом с официальным Hex. Подписанный APK публикуется в Releases. История буфера обмена хранится только на телефоне в no-backup папке приложения, пропускает чувствительные копии, пароли и поля с запретом обучения, а незакреплённые тексты хранятся час (до выбранной глубины, по умолчанию 10). Папка `ios` не собирается; в ней лежит только файл индекса эмодзи для юнит-тестов Android.
+Папка `android` содержит исходники Android-приложения: клавиатуру Hex, локальную проверку текста через ONNX Runtime и историю буфера обмена. Название приложения — `Hex ArgoA`, applicationId — `com.argoagentic.hex`, поэтому оно ставится рядом с официальным Hex. Подписанный APK публикуется в Releases. История буфера обмена хранится только на телефоне в no-backup папке приложения, пропускает чувствительные копии, пароли и поля с запретом обучения, а незакреплённые тексты хранятся час (до выбранной глубины, по умолчанию 10). Папка `ios` не собирается; в ней лежит только файл индекса эмодзи для юнит-тестов Android.
 
 ### Работа
 
@@ -146,7 +146,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 Windows не позволяет добавить свой пункт в контекстное меню чужих программ. Поэтому мост показывает отдельную всплывающую кнопку после выделения мышью. Некоторые программы не отдают выделенный текст через буфер обмена: в них кнопка не появится.
 
-Если на компьютере запущен корпоративный DION, он может занимать микрофон Realtek монопольно: при включённом DION WASAPI возвращает `Invalid device`. Полностью закройте DION перед использованием Hex Argo и при необходимости повторите `install.cmd`.
+Если на компьютере запущен корпоративный DION, он может занимать микрофон Realtek монопольно: при включённом DION WASAPI возвращает `Invalid device`. Полностью закройте DION перед использованием Hex ArgoA и при необходимости повторите `install.cmd`.
 
 Модель проверки текста небольшая. Она исправляет типичные ошибки орфографии, пунктуации и регистра, но не заменяет редактора. Пользователь сам подтверждает каждую правку.
 
