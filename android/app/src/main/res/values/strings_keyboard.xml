@@ -1,7 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- The keyboard's own strings, apart from the app's so each can change without the other. Translated into
          Simplified Chinese (values-zh-rCN); see strings.xml for the other languages. -->
-    <string name="keyboard_hint_hold">Hold Hex ArgoA to talk</string>
+    <string name="keyboard_hint_hold">Tap the hexagon</string>
     <string name="keyboard_hint_password">Dictation off in password fields</string>
     <string name="keyboard_hint_microphone">Allow the microphone in Hex ArgoA</string>
     <!-- Labs › Keyboard › Hardware keyboard: the strip without keys while a Bluetooth or USB keyboard is attached. -->
@@ -57,7 +57,7 @@
     <string name="keyboard_suggest">Suggest %1$s</string>
     <string name="keyboard_suggest_emoji">Suggest emoji %1$s</string>
     <string name="keyboard_menu">Menu</string>
-    <string name="keyboard_menu_open">Menu</string>
+    <string name="keyboard_menu_open">...</string>
     <string name="keyboard_menu_done">Done</string>
     <string name="keyboard_menu_more" translatable="false">⋯</string>
     <string name="keyboard_numbers_label" translatable="false">\?123</string>

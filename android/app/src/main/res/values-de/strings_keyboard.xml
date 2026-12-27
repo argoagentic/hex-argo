@@ -1,6 +1,6 @@
 <resources>
     <!-- The keyboard's own strings (German), apart from the app's. -->
-    <string name="keyboard_hint_hold">Halte Hex ArgoA zum Sprechen</string>
+    <string name="keyboard_hint_hold">Tippe auf das Hexagon</string>
     <string name="keyboard_hint_password">In Passwortfeldern ist das Diktat aus</string>
     <string name="keyboard_hint_microphone">Erlaube Hex ArgoA das Mikrofon</string>
     <string name="keyboard_hint_hardware">Tippe auf Hex ArgoA oder drück %1$s zum Diktieren</string>
@@ -40,7 +40,7 @@
     <string name="keyboard_suggest">%1$s vorschlagen</string>
     <string name="keyboard_suggest_emoji">Emoji %1$s vorschlagen</string>
     <string name="keyboard_menu">Menü</string>
-    <string name="keyboard_menu_open">Menü</string>
+    <string name="keyboard_menu_open">...</string>
     <string name="keyboard_menu_done">Fertig</string>
     <string name="keyboard_numbers">Zahlen und Symbole</string>
     <string name="keyboard_letters">Buchstaben</string>

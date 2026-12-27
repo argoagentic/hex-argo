@@ -1,6 +1,6 @@
 <resources>
     <!-- Klavyenin kendi dizeleri (Türkçe), uygulamanınkilerden ayrı. -->
-    <string name="keyboard_hint_hold">Konuşmak için Hex ArgoA\'i basılı tutun</string>
+    <string name="keyboard_hint_hold">Altıgene dokun</string>
     <string name="keyboard_hint_password">Parola alanlarında dikte kapalı</string>
     <string name="keyboard_hint_microphone">Hex ArgoA\'te mikrofona izin verin</string>
     <!-- Labs › Keyboard › Hardware keyboard: Bluetooth veya USB klavye bağlıyken tuşsuz şerit. -->
@@ -41,7 +41,7 @@
     <string name="keyboard_suggest">Öner: %1$s</string>
     <string name="keyboard_suggest_emoji">Emoji öner: %1$s</string>
     <string name="keyboard_menu">Menü</string>
-    <string name="keyboard_menu_open">Menü</string>
+    <string name="keyboard_menu_open">...</string>
     <string name="keyboard_menu_done">Bitti</string>
     <string name="keyboard_numbers">Rakamlar ve simgeler</string>
     <string name="keyboard_letters">Harfler</string>

@@ -1,6 +1,6 @@
 <resources>
     <!-- The keyboard's own strings (Russian), apart from the app's. -->
-    <string name="keyboard_hint_hold">Удерживайте Hex ArgoA, чтобы говорить</string>
+    <string name="keyboard_hint_hold">Нажми гексагон</string>
     <string name="keyboard_hint_password">В полях пароля диктовка выключена</string>
     <string name="keyboard_hint_microphone">Разрешите Hex ArgoA доступ к микрофону</string>
     <string name="keyboard_hint_hardware">Нажмите Hex ArgoA или %1$s, чтобы диктовать</string>
@@ -40,7 +40,7 @@
     <string name="keyboard_suggest">Подсказка %1$s</string>
     <string name="keyboard_suggest_emoji">Подсказка эмодзи %1$s</string>
     <string name="keyboard_menu">Меню</string>
-    <string name="keyboard_menu_open">Меню</string>
+    <string name="keyboard_menu_open">...</string>
     <string name="keyboard_menu_done">Готово</string>
     <string name="keyboard_numbers">Цифры и символы</string>
     <string name="keyboard_letters">Буквы</string>
