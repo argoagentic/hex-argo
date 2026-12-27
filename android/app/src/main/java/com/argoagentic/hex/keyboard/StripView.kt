@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.TextPaint
@@ -16,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -26,6 +30,8 @@ import com.argoagentic.hex.R
 import com.argoagentic.hex.speech.SpeechPhase
 import com.argoagentic.hex.typing.Suggestion
 import com.argoagentic.hex.useInter
+import java.time.LocalDate
+import java.util.Random
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -46,6 +52,24 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     private val ink = color(R.color.ink)
     private val quiet = color(R.color.quiet)
     private val key = color(R.color.key)
+    private val season = HolidayDecor.inSeason()
+    private val garlandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bulbPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val starPath = Path()
+    private val garlandColors = intArrayOf(color(R.color.garland_gold), color(R.color.garland_red),
+        color(R.color.garland_green), color(R.color.garland_blue))
+    private val garlandStringColor = color(R.color.garland_string)
+    private val snowColor = color(R.color.snow_blue)
+    private var snowAnimator: ValueAnimator? = null
+    private var snowProgress = -1f
+    private val snowFlakes: List<Flake> = run {
+        val random = Random(20261225L)
+        List(16) {
+            Flake(random.nextFloat(), random.nextFloat(), 0.9f + random.nextFloat() * 1.5f,
+                random.nextFloat() * 2f - 1f, random.nextFloat() * 0.35f)
+        }
+    }
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val stripHeight = px(if (landscape) KeyboardMetrics.STRIP_LANDSCAPE else KeyboardMetrics.STRIP)
     private val centre = px(if (landscape) KeyboardMetrics.STRIP_CENTER_LANDSCAPE else KeyboardMetrics.STRIP_CENTER)
@@ -293,6 +317,122 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         addView(hexKey, LayoutParams(hexWidth, -1))
         placeHexKey()
         showIdle(true)
+        if (season) post { if (isAttachedToWindow) maybeStartSnow() }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (!season || !idle) return
+        drawGarland(canvas)
+        if (!choosing && hexKey.width > 0) drawStar(canvas)
+        if (snowProgress >= 0f) drawSnow(canvas)
+    }
+
+    private fun drawGarland(canvas: Canvas) {
+        val widthF = width.toFloat()
+        val pad = dp(12).toFloat()
+        val span = widthF - 2 * pad
+        if (span <= 0f) return
+        val count = maxOf(4, (span / dp(46)).toInt())
+        val step = span / count
+        val baseY = dp(3).toFloat()
+        val sag = dp(3).toFloat()
+        garlandPaint.style = Paint.Style.STROKE
+        garlandPaint.strokeWidth = maxOf(1f, density * 0.9f)
+        garlandPaint.color = garlandStringColor
+        garlandPaint.alpha = 210
+        var prevX = pad
+        var prevY = baseY
+        for (i in 1..count) {
+            val x = pad + step * i
+            val y = baseY + if (i % 2 == 0) 0f else sag
+            canvas.drawLine(prevX, prevY, x, y, garlandPaint)
+            prevX = x; prevY = y
+        }
+        val radius = dp(3).toFloat()
+        val cap = dp(2).toFloat()
+        val bulbOffset = dp(4).toFloat()
+        for (i in 0..count) {
+            val x = pad + step * i
+            val y = baseY + (if (i % 2 == 0) 0f else sag) + bulbOffset
+            bulbPaint.style = Paint.Style.FILL
+            bulbPaint.color = garlandColors[i % garlandColors.size]
+            bulbPaint.alpha = 46
+            canvas.drawCircle(x, y, radius * 1.7f, bulbPaint)
+            bulbPaint.alpha = 255
+            canvas.drawCircle(x, y, radius, bulbPaint)
+            bulbPaint.color = garlandStringColor
+            canvas.drawRect(x - radius * 0.35f, y - radius - cap, x + radius * 0.35f, y - radius + dp(1), bulbPaint)
+        }
+    }
+
+    private fun drawStar(canvas: Canvas) {
+        val cx = hexKey.x + hexKey.width * 0.78f
+        val cy = hexKey.y + hexKey.height * 0.18f
+        val outer = px(4.5f).toFloat()
+        val inner = outer * 0.38f
+        starPath.reset()
+        for (i in 0 until 8) {
+            val angle = Math.toRadians(-90.0 + 45.0 * i)
+            val r = if (i % 2 == 0) outer else inner
+            val x = cx + (Math.cos(angle) * r).toFloat()
+            val y = cy + (Math.sin(angle) * r).toFloat()
+            if (i == 0) starPath.moveTo(x, y) else starPath.lineTo(x, y)
+        }
+        starPath.close()
+        bulbPaint.style = Paint.Style.FILL
+        bulbPaint.color = color(R.color.garland_gold)
+        bulbPaint.alpha = 255
+        canvas.drawPath(starPath, bulbPaint)
+    }
+
+    private fun drawSnow(canvas: Canvas) {
+        val widthF = width.toFloat()
+        val heightF = stripHeight.toFloat()
+        snowPaint.style = Paint.Style.STROKE
+        snowPaint.strokeWidth = maxOf(1f, density * 0.85f)
+        snowPaint.color = snowColor
+        snowPaint.strokeCap = Paint.Cap.ROUND
+        for (flake in snowFlakes) {
+            val local = ((snowProgress - flake.delay) / (1f - flake.delay)).coerceIn(0f, 1f)
+            if (local <= 0f || local >= 1f) continue
+            val alpha = ((1f - local) * 230f).toInt().coerceIn(0, 255)
+            if (alpha < 6) continue
+            snowPaint.alpha = alpha
+            val cx = flake.x * widthF + flake.drift * dp(8) * local
+            val cy = flake.y * heightF * 0.4f + local * heightF * 1.05f
+            drawFlake(canvas, cx, cy, flake.radius * density, snowPaint)
+        }
+    }
+
+    private fun drawFlake(canvas: Canvas, cx: Float, cy: Float, radius: Float, paint: Paint) {
+        for (k in 0 until 3) {
+            val angle = Math.toRadians(60.0 * k + 30.0)
+            val dx = (Math.cos(angle) * radius).toFloat()
+            val dy = (Math.sin(angle) * radius).toFloat()
+            canvas.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, paint)
+        }
+    }
+
+    private fun maybeStartSnow() {
+        if (!season || !ValueAnimator.areAnimatorsEnabled() || ime.engine.secure) return
+        val today = LocalDate.now()
+        val prefs = context.getSharedPreferences("new_year", Context.MODE_PRIVATE)
+        if (!HolidayDecor.shouldSnow(today, prefs.getString("snow_date", null))) return
+        prefs.edit().putString("snow_date", today.toString()).apply()
+        snowAnimator?.cancel()
+        snowProgress = 0f
+        snowAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1800
+            interpolator = LinearInterpolator()
+            addUpdateListener { snowProgress = it.animatedValue as Float; invalidate() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (snowAnimator === animation) { snowAnimator = null; snowProgress = -1f; invalidate() }
+                }
+            })
+            start()
+        }
     }
 
     /** The Hex key's end of the strip: the right, where Gboard has its mic, or the left with Labs › Keyboard ›
@@ -610,8 +750,11 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         removeCallbacks(copyExpired)
         cancelGestures()
         reveal?.cancel(); reveal = null; well.clipBounds = null
+        snowAnimator?.cancel(); snowAnimator = null; snowProgress = -1f
         super.onDetachedFromWindow()
     }
+
+    private class Flake(val x: Float, val y: Float, val radius: Float, val drift: Float, val delay: Float)
 
     /** A slot's word: [StripText.SIZE] when it fits, smaller (down to [StripText.MIN]) before the
      * strip ellipsizes it. The slot's width arrives as the measure spec, so nothing waits for layout. */

@@ -11,4 +11,10 @@
     <color name="emoji_pressed">#33191C20</color>
     <color name="pressed">#B7BDC6</color>
     <color name="launcher_background">#0F1A2E</color>
+    <color name="garland_gold">#E6A84C</color>
+    <color name="garland_red">#D95B5B</color>
+    <color name="garland_green">#5FA777</color>
+    <color name="garland_blue">#5B8FD9</color>
+    <color name="garland_string">#B08A45</color>
+    <color name="snow_blue">#7FB3D5</color>
 </resources>
