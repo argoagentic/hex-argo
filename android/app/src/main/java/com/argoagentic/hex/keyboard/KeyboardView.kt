@@ -113,8 +113,17 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         closeEmoji()
         ime.cycleKeyboardLanguage()
     }
-    /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
-    fun openClipboard() { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct = true) }
+    /** The strip's Clipboard tool: with one kept text it goes in at once, otherwise the menu's Clipboard page opens. */
+    fun openClipboard() {
+        if (ime.engine.secure) return
+        val items = ClipboardHistory.items(context)
+        if (items.size == 1) {
+            ime.pasteCopied(items[0].text)
+            return
+        }
+        openMenu()
+        if (menu.visibility == VISIBLE) menu.clipboardPage(direct = true)
+    }
     /** The correction card takes the keys' place, the strip stays above it. */
     val textFixPanel get() = fix
     val textFixOpen get() = fix.visibility == VISIBLE

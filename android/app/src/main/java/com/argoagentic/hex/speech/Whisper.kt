@@ -35,7 +35,7 @@ internal interface Recognizer {
 internal const val LOW_MEMORY_NOTE = "Low on memory: used standard dictation."
 
 internal class LocalSpeech(private val app: Context) : Recognizer {
-    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, engineFor(options))
+    override fun prepare(options: SpeechOptions) = SpeechModel.prepare(app, options)
     override fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long): Heard {
         val decoded = SpeechModel.decode(app, pcm, count, options, job)
         return Heard(decoded.text, if (decoded.lowMemory && lowMemoryNoteDue()) LOW_MEMORY_NOTE else null,
@@ -71,6 +71,7 @@ internal object SpeechModel {
     @Volatile private var englishUsed = false
     /** GigaAM v4 Russian dictation's session, while it is the model loaded. */
     private var gigaam = 0L
+    private var gigaamLoaded: String? = null
     /** Whether libhexenglish.so has been loaded for GigaAM: until then nothing touches [Gigaam]. */
     @Volatile private var gigaamUsed = false
     /** Android's available memory below which an English dictation keeps today's model, when that is the one loaded,
@@ -115,12 +116,12 @@ internal object SpeechModel {
     /** Models opened since the process started (today's or the faster one), so a caller can tell whether a load read one. */
     private var opened = 0L
 
-    @Synchronized fun prepare(app: Context, engine: Engine): Boolean {
+    @Synchronized fun prepare(app: Context, options: SpeechOptions): Boolean {
         val before = opened
-        val fallBack = when (engine) {
+        val fallBack = when (engineFor(options)) {
             Engine.Standard -> true
             Engine.English -> openEnglish(app) != null
-            Engine.Russian -> openRussian(app) != null
+            Engine.Russian -> openRussian(app, options.gigaamModel) != null
         }
         if (fallBack) { load(app); ensurePool() }
         keep()
@@ -153,7 +154,7 @@ internal object SpeechModel {
             english = { audio, n -> openEnglish(app) ?: decodeEnglish(app, audio, n, options.recognitionHints, job) },
             standard = { audio, n -> decodeStandard(app, audio, n, options.languages.joinToString(",") { it.code }, options.translate,
                 whisperPrompt(options.recognitionHints), job) },
-            russian = { audio, n -> openRussian(app) ?: decodeRussian(app, audio, n, job) })
+            russian = { audio, n -> openRussian(app, options.gigaamModel) ?: decodeRussian(app, audio, n, job) })
         val ended = System.nanoTime()
         val started = if (decodeAt != 0L) decodeAt else ended
         val processor = cpuMs().let { if (it < 0 || decodeCpu < 0) -1L else it - decodeCpu }
@@ -325,14 +326,17 @@ internal object SpeechModel {
 
     private fun freeEnglish() { if (english != 0L) Parakeet.free(english); english = 0L }
 
-    /** Opens GigaAM v4 for Russian, freeing today's and English's; null when it is ready, else why it can't run. */
-    private fun openRussian(app: Context): EnglishResult.Unavailable? {
-        if (gigaam != 0L) return null
-        val file = ModelStore.russian.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
+    /** Opens the chosen GigaAM v4 quantization for Russian, freeing today's and English's; null when it is ready. */
+    private fun openRussian(app: Context, model: GigaamModel?): EnglishResult.Unavailable? {
+        val chosen = model ?: return EnglishResult.Unavailable(Unready.NoFile)
+        val file = chosen.model.verified(app) ?: return EnglishResult.Unavailable(Unready.NoFile)
+        val path = file.absolutePath
+        if (gigaam != 0L && gigaamLoaded == path) return null
         if (shortOfMemory(app)) return EnglishResult.Unavailable(Unready.LowMemory)
+        if (gigaam != 0L) freeGigaam()
         unload(); freeEnglish()
         val loadedSession = try {
-            Gigaam.load(file.absolutePath, threads)
+            Gigaam.load(path, threads)
         } catch (_: UnsatisfiedLinkError) {
             return EnglishResult.Unavailable(Unready.LoadFailed)
         }
@@ -341,11 +345,12 @@ internal object SpeechModel {
             return EnglishResult.Unavailable(if (Gigaam.outOfMemory()) Unready.LowMemory else Unready.LoadFailed)
         }
         gigaam = loadedSession
+        gigaamLoaded = path
         gigaamUsed = true
         return null
     }
 
-    private fun freeGigaam() { if (gigaam != 0L) Gigaam.free(gigaam); gigaam = 0L }
+    private fun freeGigaam() { if (gigaam != 0L) Gigaam.free(gigaam); gigaam = 0L; gigaamLoaded = null }
 
     private fun shortOfMemory(app: Context): Boolean {
         // Debug builds only: "adb shell setprop log.tag.HexLowMemory DEBUG" acts out a shortage, to see the fallback.

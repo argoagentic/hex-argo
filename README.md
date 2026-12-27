@@ -2,7 +2,7 @@
 
 This is a fork of the [anomalyco/hex](https://github.com/anomalyco/hex/) project.
 
-The fork gives you local speech dictation and local Russian text correction on Windows and Android. On Windows, Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container; a Python bridge records your voice, inserts the transcript, and shows a popup `Fix spelling` / `Исправить` button when you select text. On Android, the app provides the Hex keyboard with `✨` text correction for selected text, clipboard history and an offline text editor.
+The fork gives you local speech dictation and local Russian and English text correction on Windows and Android. On Windows, Hex 3.9.1 and the GigaAM v4 model run in a lightweight Docker container; a Python bridge records your voice, inserts the transcript, and shows a popup `Fix spelling` / `Исправить` button when you select text. On Android, the app provides the Hex keyboard with `✨` text correction for selected text (Russian on the Russian keyboard, English on the English one), GigaAM v4 model choice for Russian dictation, clipboard history and an offline text editor. Corrected and translated text avoids introduced AI-writing tics such as em dashes and stock phrases.
 
 ## Requirements
 
@@ -27,11 +27,13 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.14.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
-2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. On first use, download the offline Russian correction model (about 135 MB) when Settings → Text check or `✨` offers it.
-3. Fix text:
+1. Download `hex-argo-android-0.2.15.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. Open Settings → Keyboard → Download spelling model and choose the Russian model (about 135 MB) or the English model (about 91 MB); each is downloaded once and works offline. `✨` picks the model by the keyboard language and offers the matching download if it is missing.
+3. Pick a GigaAM v4 model for Russian dictation in Settings → Dictation → GigaAM v4: Full F16 for flagship phones, Balanced Q8_0 (default), Q6_K, Q5_K_M, or Light Q4_K_M for weak phones. Each row shows its quality, size and memory needs; download it and tap Use.
+4. Fix text:
    - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
-   - tap `📋` in the strip to open the last copied texts (10 by default; Settings → Keyboard → Clipboard history depth changes the count) and tap one to insert it at the cursor;
+   - tap `📋` in the strip: with one kept text it inserts immediately, otherwise it opens the last copied texts (10 by default; Settings → Keyboard → Clipboard history depth changes the count) and a tap inserts one at the cursor;
+   - tap the donut button `Donuts` beside `📋` to open `https://boosty.to/argoagentic`; the Hex key's menu is labelled `Menu` / «Меню»;
    - open Settings → Text check to paste or type text, fix it and copy the result;
    - share text to Hex ArgoA through Android's share sheet, or choose `Fix spelling` in the text selection menu of apps that support Android's text actions.
 
@@ -63,7 +65,7 @@ The Windows bridge uses `onnxruntime` only for text correction and `sounddevice`
 
 ## Android
 
-The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `Hex ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip`, which the app downloads on first use from the latest release URL. Settings ? Send feedback opens the project's GitHub Issues in the browser; the app does not upload feedback.
+The Android app is built from the `android/` Gradle project (Kotlin, Jetpack Compose, minSdk 31, arm64-v8a). Its launcher label is `Hex ArgoA` and its applicationId is `com.argoagentic.hex`, so it can be installed alongside the official Hex app. Release packaging needs a local upload keystore at `~/.config/hex-android/keystore.properties` or `HEX_ANDROID_KEYSTORE_PROPERTIES`; the key and passwords are kept outside the repository. The release APK is attached to Releases together with `text-model-ru-int8.zip` and `text-model-en-int8.zip`, which the app downloads on request from the latest release URL. Settings → Dictation → GigaAM v4 stores the selected quantization apart from the default Q8_0 and downloads it from the pinned `handy-computer/gigaam-v4-e2e-rnnt-gguf` revision. Settings → Send feedback opens the project's GitHub Issues in the browser; the app does not upload feedback.
 
 Clipboard history is stored only on the phone in the app's no-backup folder. It skips clips marked sensitive, Hex's own copies, copies made in password or no-learning fields, and keeps unpinned texts for one hour (up to the configured depth, 10 by default).
 
@@ -104,11 +106,13 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.14.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
-2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. При первом использовании скачайте офлайн-модель проверки русского текста (около 135 МБ), когда её предложат «Настройки → Проверка текста» или кнопка `✨`.
-3. Исправление текста:
+1. Скачайте `hex-argo-android-0.2.15.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. Откройте «Настройки → Клавиатура → Загрузить модель для проверки орфографии» и выберите русскую модель (около 135 МБ) или английскую (около 91 МБ); каждая скачивается один раз и работает без интернета. Кнопка `✨` выбирает модель по языку клавиатуры и предлагает скачать нужную, если её нет.
+3. Выберите модель GigaAM v4 для русской диктовки в «Настройки → Диктовка → GigaAM v4»: полная F16 для флагманов, сбалансированная Q8_0 (по умолчанию), Q6_K, Q5_K_M или лёгкая Q4_K_M для слабых телефонов. В каждой строке указаны качество, размер и требования к памяти; скачайте модель и нажмите «Выбрать».
+4. Исправление текста:
    - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;
-   - нажмите `📋` в полосе клавиатуры, чтобы открыть последние скопированные тексты (по умолчанию 10; «Настройки → Клавиатура → Глубина истории буфера» меняет число), и нажмите на нужный, чтобы вставить его в позицию курсора;
+   - нажмите `📋` в полосе клавиатуры: если в истории один текст, он вставится сразу; иначе откроются последние скопированные тексты (по умолчанию 10; «Настройки → Клавиатура → Глубина истории буфера» меняет число), и нажатие на нужный вставит его в позицию курсора;
+   - кнопка-пончик `Donuts` рядом с `📋` открывает `https://boosty.to/argoagentic`; меню клавиши Hex подписано «Меню»;
    - откройте «Настройки → Проверка текста», чтобы вставить или ввести текст, исправить его и скопировать результат;
    - отправьте текст в Hex ArgoA через «Поделиться» или выберите «Исправить» в меню выделения в приложениях, которые поддерживают системные действия с текстом.
 
@@ -155,3 +159,5 @@ Windows не позволяет добавить свой пункт в конт
 ## Лицензия модели
 
 Модель `ai-forever/sage-fredt5-distilled-95m` распространяется по лицензии MIT (SberDevices / ai-forever). ONNX-версия модели в архиве получена из открытых весов и сжата до int8.
+
+Английская модель проверки текста — `Unbabel/gec-t5_small` (Apache License 2.0), ONNX int8-конверсия из `TonyRaju/gec-t5-small-coedit-onnx-int8`. Модель скачивается по запросу в приложении; текст не покидает телефон.

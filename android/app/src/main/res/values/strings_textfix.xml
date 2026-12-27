@@ -23,4 +23,12 @@
     <string name="text_fix_ready">The text check model is downloaded and ready.</string>
     <string name="text_fix_error">Could not check the text.</string>
     <string name="text_fix_settings">Text check</string>
+    <string name="text_fix_download_settings">Download spelling model</string>
+    <string name="text_fix_download_settings_detail">Choose Russian or English, download the model once and check text offline.</string>
+    <string name="text_fix_models_title">Spelling check models</string>
+    <string name="text_fix_models_note">Text check picks the model by the keyboard language: Russian for the Russian keyboard, English for the English one. A downloaded model is used wherever the language matches.</string>
+    <string name="text_fix_model_ru">Russian spelling and punctuation</string>
+    <string name="text_fix_model_en">English spelling and grammar</string>
+    <string name="text_fix_model_ru_detail">The sage-fredt5 model fixes Russian spelling, punctuation and some grammar. One-time download, about %1$d MB; works offline.</string>
+    <string name="text_fix_model_en_detail">The GEC T5 model fixes English spelling and grammar and keeps your wording when a change is uncertain. One-time download, about %1$d MB; works offline.</string>
 </resources>

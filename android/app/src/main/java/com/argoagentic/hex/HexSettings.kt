@@ -48,6 +48,8 @@ import com.argoagentic.hex.keyboard.HoldDelay
 import com.argoagentic.hex.keyboard.HoldSpace
 import com.argoagentic.hex.keyboard.KeyboardHeight
 import com.argoagentic.hex.speech.*
+import com.argoagentic.hex.textfix.FixLanguage
+import com.argoagentic.hex.textfix.TextFixStore
 import com.argoagentic.hex.typing.AdaptiveTouchModel
 import com.argoagentic.hex.typing.AdaptiveTouchStore
 import com.argoagentic.hex.typing.TypingPreferences
@@ -63,7 +65,8 @@ private enum class Page(val title: Int) {
     Labs(R.string.settings_labs),
     Language(R.string.settings_dictation_language), Layout(R.string.settings_keyboard_layout),
     KeyboardLanguages(R.string.keyboard_languages), Height(R.string.settings_keyboard_height),
-    Styles(R.string.settings_style),
+    Styles(R.string.settings_style), GigaamModels(R.string.gigaam_models_title),
+    SpellingModels(R.string.text_fix_models_title),
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
@@ -71,12 +74,28 @@ private enum class Page(val title: Int) {
     HardwareShortcuts(R.string.hardware_shortcut), ClipboardDepth(R.string.settings_clipboard_depth);
     val parent get() = when (this) {
         Diagnostics, KeyColors, HoldDelays, Holds, Sounds, HardwareShortcuts -> Labs
-        Language, Styles, Replacements, WordsFile -> Dictation
-        Layout, KeyboardLanguages, Height, ClipboardDepth -> Keyboard
+        Language, Styles, Replacements, WordsFile, GigaamModels -> Dictation
+        Layout, KeyboardLanguages, Height, ClipboardDepth, SpellingModels -> Keyboard
         Policy, Licences -> Privacy
         Licence -> Licences
         else -> Home
     }
+}
+
+/** A GigaAM v4 quantization's name and description, in Settings and on the Dictation page. */
+internal val GigaamModel.label get() = when (this) {
+    GigaamModel.Full -> R.string.gigaam_model_f16
+    GigaamModel.Q8 -> R.string.gigaam_model_q8_0
+    GigaamModel.Q6 -> R.string.gigaam_model_q6_k
+    GigaamModel.Q5 -> R.string.gigaam_model_q5_k_m
+    GigaamModel.Q4 -> R.string.gigaam_model_q4_k_m
+}
+private val GigaamModel.detail get() = when (this) {
+    GigaamModel.Full -> R.string.gigaam_model_f16_detail
+    GigaamModel.Q8 -> R.string.gigaam_model_q8_0_detail
+    GigaamModel.Q6 -> R.string.gigaam_model_q6_k_detail
+    GigaamModel.Q5 -> R.string.gigaam_model_q5_k_m_detail
+    GigaamModel.Q4 -> R.string.gigaam_model_q4_k_m_detail
 }
 
 /** A dictation style's name, in the app and the keyboard's menu. */
@@ -189,6 +208,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val signature = remember(revision) { speech.signature }
     val signatureSameLine = remember(revision) { speech.signatureSameLine }
     val fastEnglish = remember(revision) { speech.fastEnglish }
+    val gigaamSelected = remember(revision) { speech.gigaamModel }
     val pickModel = remember(revision) { speech.pickModel }
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
@@ -200,7 +220,6 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val storedFixes = remember(revision) { fixStore.hasRecords() }
     var forgetting by remember { mutableStateOf(false) }
     val english = ModelStore.english.state.collectAsState().value
-    val russian = ModelStore.russian.state.collectAsState().value
     var signatureDraft by remember { mutableStateOf(speech.signatureText) }
     val emojiSuggestions = remember(revision) { typing.emojiSuggestions }
     val emojiSearch = remember(revision) { typing.emojiSearch }
@@ -259,6 +278,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     LaunchedEffect(page, signature) { if (page != Page.Labs || !signature) signatureDraft = speech.signatureText }
     LaunchedEffect(page, learnFixes) { if (page != Page.Labs || !learnFixes) forgetting = false }
     LaunchedEffect(page) { if (page != Page.Labs) resettingTouch = false }
+    LaunchedEffect(page) {
+        if (page == Page.SpellingModels) TextFixStore.refresh(context)
+        if (page == Page.GigaamModels) GigaamModel.entries.forEach { it.model.refresh(context) }
+    }
     val autoCapitalize = remember(revision) { typing.autoCapitalize }
     val autocorrect = remember(revision) { typing.autocorrect }
     val swearWords = remember(revision) { typing.suggestSwearWords }
@@ -419,28 +442,17 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             } else if (english == ModelStore.State.Ready) stringResource(R.string.fast_english_in_use) else null
                             if (line != null) { Rule(); Entry(line, action = { open(Page.Labs) }, titleLines = 3) }
                             Rule()
-                            val russianSize = ModelStore.russian.megabytes
-                            when (russian) {
-                                ModelStore.State.Available -> Entry(stringResource(R.string.gigaam_v4),
-                                    stringResource(R.string.gigaam_v4_detail, russianSize),
-                                    value = stringResource(R.string.fast_english_download, russianSize),
-                                    action = { ModelStore.russian.download(context) }, titleLines = 2, noteLines = Int.MAX_VALUE)
-                                ModelStore.State.WaitingForWifi -> Entry(stringResource(R.string.gigaam_v4),
-                                    stringResource(R.string.fast_english_waiting_wifi, russianSize),
-                                    value = stringResource(R.string.model_use_mobile_data),
-                                    action = { ModelStore.russian.useMobileData(context) }, titleLines = 2, noteLines = Int.MAX_VALUE)
-                                is ModelStore.State.Loading -> Entry(stringResource(R.string.gigaam_v4),
-                                    stringResource(R.string.fast_english_loading, russianSize, russian.percent), value = "",
-                                    titleLines = 2, noteLines = 3)
-                                is ModelStore.State.Retry -> Entry(stringResource(R.string.gigaam_v4),
-                                    stringResource(fastEnglishProblem(russian.problem)),
-                                    value = stringResource(R.string.model_try_again),
-                                    action = { ModelStore.russian.download(context) }, titleLines = 2)
-                                ModelStore.State.Ready -> Entry(stringResource(R.string.gigaam_v4),
-                                    stringResource(R.string.gigaam_v4_in_use),
-                                    value = stringResource(R.string.fast_english_delete),
-                                    action = { ModelStore.russian.delete(context) }, titleLines = 2)
+                            val gigaamState = gigaamSelected.model.state.collectAsState().value
+                            val gigaamSize = gigaamSelected.model.megabytes
+                            val gigaamNote = when (gigaamState) {
+                                ModelStore.State.Available -> stringResource(R.string.gigaam_v4_not_downloaded)
+                                ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_waiting_wifi, gigaamSize)
+                                is ModelStore.State.Loading -> stringResource(R.string.fast_english_loading, gigaamSize, gigaamState.percent)
+                                is ModelStore.State.Retry -> stringResource(fastEnglishProblem(gigaamState.problem))
+                                ModelStore.State.Ready -> stringResource(R.string.gigaam_v4_in_use)
                             }
+                            Entry(stringResource(R.string.gigaam_v4), gigaamNote, value = stringResource(gigaamSelected.label),
+                                action = { open(Page.GigaamModels) }, titleLines = 1, noteLines = 3)
                         }
                     }
                     Page.Keyboard -> {
@@ -452,9 +464,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 keyboardLanguages.joinToString(stringResource(R.string.language_list_separator)) { it.label },
                                 ">", { open(Page.KeyboardLanguages) })
                             Rule(); Entry(stringResource(R.string.text_fix_settings), value = ">", action = {
-                                context.startActivity(Intent(context, com.argoagentic.hex.textfix.TextFixActivity::class.java)
-                                    .setAction(com.argoagentic.hex.textfix.TextFixActivity.ACTION_DOWNLOAD))
+                                context.startActivity(Intent(context, com.argoagentic.hex.textfix.TextFixActivity::class.java))
                             })
+                            Rule(); Entry(stringResource(R.string.text_fix_download_settings),
+                                stringResource(R.string.text_fix_download_settings_detail), value = ">",
+                                action = { open(Page.SpellingModels) }, titleLines = 2, noteLines = 2)
                             Rule(); Entry(stringResource(R.string.settings_clipboard_depth), value = clipboardDepth.toString(),
                                 action = { open(Page.ClipboardDepth) })
                             Rule(); Entry(stringResource(R.string.settings_keyboard_height),
@@ -900,6 +914,85 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             if (i != 0) Rule()
                             Entry(stringResource(R.string.settings_clipboard_depth_option, value),
                                 value = if (value == clipboardDepth) "✓" else "", action = { typing.clipboardDepth = value; open(Page.Keyboard) })
+                        }
+                    }
+                    Page.GigaamModels -> {
+                        Label(stringResource(R.string.gigaam_models_note), muted = true, size = 14, lines = Int.MAX_VALUE,
+                            mod = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                        Card {
+                            GigaamModel.entries.forEachIndexed { i, model ->
+                                if (i != 0) Rule()
+                                val state = model.model.state.collectAsState().value
+                                val selected = model == gigaamSelected
+                                val size = model.model.megabytes
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Label(stringResource(model.label), weight = FontWeight.Medium, lines = 2)
+                                    Label(stringResource(model.detail), size = 13, muted = true, lines = Int.MAX_VALUE)
+                                    val status = when (state) {
+                                        ModelStore.State.Available -> stringResource(if (selected) R.string.gigaam_model_selected_not_downloaded else R.string.gigaam_model_not_downloaded)
+                                        ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_waiting_wifi, size)
+                                        is ModelStore.State.Retry -> stringResource(fastEnglishProblem(state.problem))
+                                        else -> null
+                                    }
+                                    if (status != null) Label(status, size = 13, lines = Int.MAX_VALUE)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        when (state) {
+                                            ModelStore.State.Available -> Action(stringResource(R.string.fast_english_download, size)) { model.model.download(context) }
+                                            ModelStore.State.WaitingForWifi -> Action(stringResource(R.string.model_use_mobile_data)) { model.model.useMobileData(context) }
+                                            is ModelStore.State.Loading -> Label(stringResource(R.string.fast_english_loading, size, state.percent),
+                                                size = 13, muted = true, mod = Modifier.padding(horizontal = 12.dp))
+                                            is ModelStore.State.Retry -> Action(stringResource(R.string.model_try_again)) { model.model.download(context) }
+                                            ModelStore.State.Ready -> {
+                                                if (selected) Label(stringResource(R.string.gigaam_model_selected), weight = FontWeight.Medium,
+                                                    size = 14, mod = Modifier.padding(horizontal = 12.dp))
+                                                else Action(stringResource(R.string.gigaam_model_use)) { speech.gigaamModel = model }
+                                                Action(stringResource(R.string.fast_english_delete)) { model.model.delete(context) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Page.SpellingModels -> {
+                        Label(stringResource(R.string.text_fix_models_note), muted = true, size = 14, lines = Int.MAX_VALUE,
+                            mod = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                        Card {
+                            FixLanguage.entries.forEachIndexed { i, language ->
+                                if (i != 0) Rule()
+                                val state = TextFixStore.state(language).collectAsState().value
+                                val size = TextFixStore.megabytes(language)
+                                val title = if (language == FixLanguage.Russian) R.string.text_fix_model_ru else R.string.text_fix_model_en
+                                val detail = if (language == FixLanguage.Russian) R.string.text_fix_model_ru_detail else R.string.text_fix_model_en_detail
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Label(stringResource(title), weight = FontWeight.Medium, lines = 2)
+                                    Label(stringResource(detail, size), size = 13, muted = true, lines = Int.MAX_VALUE)
+                                    when (state) {
+                                        is TextFixStore.State.Loading -> Label(stringResource(R.string.fast_english_loading, size, state.percent),
+                                            size = 13, muted = true, lines = Int.MAX_VALUE)
+                                        TextFixStore.State.Failed -> Label(stringResource(R.string.text_fix_error), size = 13, lines = Int.MAX_VALUE)
+                                        else -> Unit
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        when (state) {
+                                            TextFixStore.State.Available -> Action(stringResource(R.string.fast_english_download, size)) {
+                                                TextFixStore.download(context, language)
+                                            }
+                                            TextFixStore.State.Ready -> Action(stringResource(R.string.fast_english_delete)) {
+                                                TextFixStore.delete(context, language)
+                                            }
+                                            TextFixStore.State.Failed -> Action(stringResource(R.string.model_try_again)) {
+                                                TextFixStore.download(context, language)
+                                            }
+                                            is TextFixStore.State.Loading -> Unit
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Page.Styles -> Card {

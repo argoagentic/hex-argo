@@ -168,6 +168,23 @@
     <string name="gigaam_v4" translatable="false">GigaAM v4</string>
     <string name="gigaam_v4_detail">Russian dictation, including English words. One-time %1$d MB download.</string>
     <string name="gigaam_v4_in_use">Used for Russian dictations.</string>
+    <string name="gigaam_v4_not_downloaded">Not downloaded. Choose a model and download it.</string>
+    <string name="gigaam_models_title">GigaAM v4 models</string>
+    <string name="gigaam_models_note">Choose the model for Russian dictation. On a weak phone start with Q4_K_M; Full (F16) gives the best accuracy on flagship phones.</string>
+    <string name="gigaam_model_f16">Full (F16)</string>
+    <string name="gigaam_model_f16_detail">Maximum accuracy, no quantization. 479 MB download, needs about 1 GB of free RAM. For flagship phones.</string>
+    <string name="gigaam_model_q8_0">Balanced (Q8_0)</string>
+    <string name="gigaam_model_q8_0_detail">High accuracy, 8-bit quantization. 255 MB download, moderate memory. Good balance for most phones.</string>
+    <string name="gigaam_model_q6_k">Compact (Q6_K)</string>
+    <string name="gigaam_model_q6_k_detail">Accuracy close to Q8_0, 6-bit quantization. 198 MB download, less memory than Q8_0.</string>
+    <string name="gigaam_model_q5_k_m">Medium (Q5_K_M)</string>
+    <string name="gigaam_model_q5_k_m_detail">Medium quality, 5-bit quantization. 172 MB download, suits mid-range phones.</string>
+    <string name="gigaam_model_q4_k_m">Light (Q4_K_M)</string>
+    <string name="gigaam_model_q4_k_m_detail">Lightest and fastest, 4-bit quantization. 144 MB download, least memory; accuracy is lower. Best for weak phones.</string>
+    <string name="gigaam_model_use">Use</string>
+    <string name="gigaam_model_selected">Selected</string>
+    <string name="gigaam_model_not_downloaded">Not downloaded</string>
+    <string name="gigaam_model_selected_not_downloaded">Selected, not downloaded. Download it to use it.</string>
     <string name="fast_english_stopped">Download stopped</string>
     <string name="fast_english_no_connection">No connection</string>
     <string name="fast_english_no_space">Not enough storage</string>

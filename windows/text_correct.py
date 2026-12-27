@@ -227,6 +227,63 @@ class TextCorrector:
 _CORRECTOR: TextCorrector | None = None
 _CORRECTOR_LOCK = threading.Lock()
 
+_RU_LEADING = ["важно отметить", "стоит подчеркнуть", "необходимо понимать", "важно понимать",
+               "в заключение", "подводя итог", "в целом", "таким образом",
+               "в современном быстро меняющемся мире"]
+_RU_WORDS = {
+    "важно отметить": "", "стоит подчеркнуть": "", "необходимо понимать": "", "важно понимать": "",
+    "в современном быстро меняющемся мире": "", "давайте рассмотрим": "рассмотрим",
+    "давайте погрузимся": "перейдём к делу", "в заключение": "", "подводя итог": "",
+    "играет ключевую роль": "важен", "играют ключевую роль": "важны",
+    "ключевой": "главный", "ключевая": "главная", "ключевое": "главное", "ключевые": "главные",
+    "поворотный": "важный", "бесшовный": "плавный", "бесшовная": "плавная",
+    "бесшовное": "плавное", "бесшовные": "плавные", "многоаспектный": "сложный",
+    "раскрыть потенциал": "развить", "синергия": "совместная работа",
+    "является свидетельством": "показывает",
+}
+
+
+def human_text(original: str, generated: str) -> str:
+    """Keep corrected text close to the person's voice: no introduced em dashes or AI clichés."""
+    if not generated.strip():
+        return generated
+    text = generated
+    original_dashes = original.count("—") + original.count("–")
+    if text.count("—") + text.count("–") > original_dashes:
+        if original_dashes == 0:
+            text = re.sub(r"\s*[—–]+\s*", ", ", text)
+        else:
+            left = original_dashes
+
+            def keep_dash(match: re.Match[str]) -> str:
+                nonlocal left
+                if left > 0:
+                    left -= 1
+                    return match.group(0)
+                return ","
+
+            text = re.sub(r"[—–]", keep_dash, text)
+    lower_original = original.lower()
+    for phrase in _RU_LEADING:
+        if phrase in lower_original:
+            continue
+        text = re.sub(r"(?iu)(^|(?<=[.!?]\s)|(?<=\n))\s*(?:" + re.escape(phrase) + r")(?:\s*[,:;—–-]\s*|\s+)", r"\1", text)
+    for old, new in _RU_WORDS.items():
+        if old in lower_original:
+            continue
+        def replace(match: re.Match[str], replacement: str = new) -> str:
+            source = match.group(0)
+            if not replacement:
+                return ""
+            if source[:1].isupper():
+                replacement = replacement[:1].upper() + replacement[1:]
+            return replacement
+        text = re.sub(r"(?iu)(?<![\w])" + re.escape(old) + r"(?![\w])", replace, text)
+    text = re.sub(r"[ \t]+([,.;:!?])", r"\1", text)
+    text = re.sub(r",\s*([.!?;:])", r"\1", text)
+    text = re.sub(r"\s{2,}", " ", text)
+    return "\n".join(line.strip() for line in text.splitlines()).strip()
+
 
 def correct_text(text: str, model_dir: Path | None = None) -> str:
     """Return text with Russian spelling, punctuation and case corrected."""
@@ -236,4 +293,4 @@ def correct_text(text: str, model_dir: Path | None = None) -> str:
         if _CORRECTOR is None or _CORRECTOR.model_dir != base:
             _CORRECTOR = TextCorrector(base)
         corrector = _CORRECTOR
-    return corrector.correct(text)
+    return human_text(text, corrector.correct(text))

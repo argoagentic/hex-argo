@@ -149,8 +149,10 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    /** Labs › Automatic listens for the language's candidates, [spoken] first: empty unless
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
                                    val candidates: List<DictationLanguage> = emptyList(),
-                                   /** Whether GigaAM v4 is downloaded, so Russian dictations use it. */
-                                   val gigaam: Boolean = false) {
+                                   /** The downloaded GigaAM v4 model for Russian dictations, or null when the chosen one is not downloaded. */
+                                   val gigaamModel: GigaamModel? = null) {
+    /** Whether a GigaAM v4 model is downloaded, so Russian dictations use it. */
+    val gigaam get() = gigaamModel != null
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -261,6 +263,10 @@ internal class SpeechPreferences(private val context: Context) {
     var fastEnglishOffByHand: Boolean
         get() = prefs.getBoolean("fastEnglishOffByHand", false)
         set(value) { prefs.edit().putBoolean("fastEnglishOffByHand", value).apply() }
+    // GigaAM v4 quantization for Russian dictations. Q8_0 is the default and keeps earlier downloads working.
+    var gigaamModel: GigaamModel
+        get() = GigaamModel.matching(prefs.getString("gigaamModel", null))
+        set(value) { prefs.edit().putString("gigaamModel", value.key).apply() }
     // Labs › Pick the English model for this phone, off by default (ModelChoice).
     var pickModel: Boolean
         get() = prefs.getBoolean("pickModel", false)
@@ -296,8 +302,9 @@ internal class SpeechPreferences(private val context: Context) {
         // Formatting forces the spellings in vocabulary. Learned words join it only when they carry a capital,
         // as iOS's spellings do; their other words are recognition hints alone.
         val vocabulary = forcedSpellings(terms, learned, learnFixes, translated)
+        val gigaam = gigaamModel.takeIf { it.model.installed(context) != null }
         return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
-            if (customVocabulary) wordReplacements else emptyList(), candidates, ModelStore.russian.installed(context) != null)
+            if (customVocabulary) wordReplacements else emptyList(), candidates, gigaam)
     }
 }

@@ -73,6 +73,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     // Always visible in an ordinary field: ✨ checks the selected text, 📋 opens the clipboard history.
     private val fixButton = glyphButton("✨", R.string.text_fix_label) { ime.startTextFix() }
     private val clipboardButton = toolButton(R.drawable.ic_clipboard, R.string.keyboard_menu_clipboard) { host.openClipboard() }
+    private val donateButton = toolButton(R.drawable.ic_donut, R.string.keyboard_donuts) { ime.openDonate() }
     // The tools in the hint's place while the strip has nothing else to show (Labs › Keyboard ›
     // Keyboard tools): emoji, paste, Hex's Keyboard settings and undo of the last autocorrection.
     private val toolsRow = LinearLayout(context)
@@ -205,6 +206,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idleRow.addView(toolsRow, LinearLayout.LayoutParams(0, -1, 1f))
         idleRow.addView(fixButton, 0, LinearLayout.LayoutParams(dp(36), -1))
         idleRow.addView(clipboardButton, 1, LinearLayout.LayoutParams(dp(36), -1))
+        idleRow.addView(donateButton, 2, LinearLayout.LayoutParams(dp(36), -1))
         undoBox.apply {
             undoChip.apply {
                 text = context.getString(R.string.keyboard_undo_dictation); useInter(500); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
@@ -460,6 +462,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val side = idle && !choosing && !compact && !ime.engine.secure
         fixButton.visibility = if (side) VISIBLE else GONE
         clipboardButton.visibility = if (side) VISIBLE else GONE
+        donateButton.visibility = if (side) VISIBLE else GONE
         val tools = if (fresh != null) emptyList() else KeyboardTools.tools(enabled = ime.feedback.keyboardTools,
             busy = busy, secure = { ime.engine.secure },
             emoji = { !compact && ime.engine.emojiAvailable }, canUndo = { ime.engine.canUndoAutocorrection },

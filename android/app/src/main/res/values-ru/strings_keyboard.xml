@@ -39,8 +39,8 @@
     <string name="keyboard_keep">Оставить %1$s</string>
     <string name="keyboard_suggest">Подсказка %1$s</string>
     <string name="keyboard_suggest_emoji">Подсказка эмодзи %1$s</string>
-    <string name="keyboard_menu">Меню Hex ArgoA</string>
-    <string name="keyboard_menu_open">Меню Hex ArgoA</string>
+    <string name="keyboard_menu">Меню</string>
+    <string name="keyboard_menu_open">Меню</string>
     <string name="keyboard_menu_done">Готово</string>
     <string name="keyboard_numbers">Цифры и символы</string>
     <string name="keyboard_letters">Буквы</string>

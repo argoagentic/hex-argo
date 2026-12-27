@@ -94,9 +94,13 @@ internal class TextFixPanel(context: Context, private val ime: HexKeyboard, priv
         add(button(s(R.string.text_fix_done), true) { close() }, 8)
     }
 
-    fun showNeedDownload(onDownload: () -> Unit) {
+    fun showNeedDownload(language: com.argoagentic.hex.textfix.FixLanguage, onDownload: () -> Unit) {
         reset(); title()
-        add(text(s(R.string.text_fix_download_detail), 14f, 450, R.color.quiet))
+        val detail = context.getString(
+            if (language == com.argoagentic.hex.textfix.FixLanguage.Russian) R.string.text_fix_model_ru_detail else R.string.text_fix_model_en_detail,
+            com.argoagentic.hex.textfix.TextFixStore.megabytes(language),
+        )
+        add(text(detail, 14f, 450, R.color.quiet))
         add(button(s(R.string.text_fix_download), true) { onDownload() }, 8)
         add(button(s(R.string.text_fix_cancel), false) { close() })
     }

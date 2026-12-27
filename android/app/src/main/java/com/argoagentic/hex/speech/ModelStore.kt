@@ -53,10 +53,20 @@ internal class ModelStore private constructor(private val name: String, private 
         val english = ModelStore("parakeet-tdt_ctc-110m", 135373280L, "7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296",
             "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/1c3f0d5378fdd358905cc410a93ed9e64f52d170/parakeet-tdt_ctc-110m-Q8_0.gguf",
             "gguf", wifiFirst = true)
-        /** GigaAM v4 e2e RNN-T (Russian, and English words): ai-sage's model, as transcribe.cpp's authors converted it. */
+        /** GigaAM v4 e2e RNN-T (Russian, and English words): ai-sage's model, as transcribe.cpp's authors converted it.
+         * The quantization choices share one upstream repository and revision; Russian (Q8_0) is the default. */
+        private const val GIGAAM_REV = "442d9ac7b0e71f6db48ad8021600a51bf48509c8"
+        private const val GIGAAM_BASE = "https://huggingface.co/handy-computer/gigaam-v4-e2e-rnnt-gguf/resolve/$GIGAAM_REV/"
         val russian = ModelStore("gigaam-v4-e2e-rnnt", 255076352L, "debd6179b9948beba5c60c0944285e577f732610dd50dee1233884e4b46e3e29",
-            "https://huggingface.co/handy-computer/gigaam-v4-e2e-rnnt-gguf/resolve/442d9ac7b0e71f6db48ad8021600a51bf48509c8/gigaam-v4-e2e-rnnt-Q8_0.gguf",
-            "gguf", wifiFirst = true)
+            GIGAAM_BASE + "gigaam-v4-e2e-rnnt-Q8_0.gguf", "gguf", wifiFirst = true)
+        val russianF16 = ModelStore("gigaam-v4-e2e-rnnt-f16", 478906688L, "2316a5ed089c77567ad0efcb2a334d8af5ab043188f877d47d77b39464ecb39e",
+            GIGAAM_BASE + "gigaam-v4-e2e-rnnt-F16.gguf", "gguf", wifiFirst = true)
+        val russianQ6 = ModelStore("gigaam-v4-e2e-rnnt-q6_k", 198385536L, "2a026b8f602b657009440404c58babff079ca459d947f2af9b481e6e0cb2a38b",
+            GIGAAM_BASE + "gigaam-v4-e2e-rnnt-Q6_K.gguf", "gguf", wifiFirst = true)
+        val russianQ5 = ModelStore("gigaam-v4-e2e-rnnt-q5_k_m", 171524096L, "2b9cbe16df68637047b7037ba705c6a7ddec44c04a258f97b9e09454f0dfa9f9",
+            GIGAAM_BASE + "gigaam-v4-e2e-rnnt-Q5_K_M.gguf", "gguf", wifiFirst = true)
+        val russianQ4 = ModelStore("gigaam-v4-e2e-rnnt-q4_k_m", 143673344L, "69720d3f4f3b9e92babc29afb4c556569095b31c4581a696804dd236d4d26fbc",
+            GIGAAM_BASE + "gigaam-v4-e2e-rnnt-Q4_K_M.gguf", "gguf", wifiFirst = true)
     }
 
     enum class Problem { Connection, Server, Space }

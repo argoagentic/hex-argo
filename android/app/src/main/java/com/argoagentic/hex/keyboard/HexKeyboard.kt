@@ -68,7 +68,8 @@ import com.argoagentic.hex.typing.PersonalDictionary
 import com.argoagentic.hex.typing.PersonalWords
 import com.argoagentic.hex.typing.SpatialDecoder
 import com.argoagentic.hex.typing.TypingModel
-import com.argoagentic.hex.textfix.SageCorrector
+import com.argoagentic.hex.textfix.FixLanguage
+import com.argoagentic.hex.textfix.TextFixEngine
 import com.argoagentic.hex.textfix.TextFixStore
 import com.argoagentic.hex.typing.TypingPreferences
 import com.argoagentic.hex.updates.Updates
@@ -276,6 +277,7 @@ class HexKeyboard : InputMethodService() {
 
     private var fixGeneration = 0
     private var fixOriginal: String? = null
+    private var fixLanguage = FixLanguage.Russian
 
     /** The strip's ✨ button: checks the selected text and shows the corrected variant in [TextFixPanel]. */
     internal fun startTextFix() {
@@ -286,29 +288,25 @@ class HexKeyboard : InputMethodService() {
             return
         }
         fixOriginal = selected
-        runTextFix(selected)
+        fixLanguage = FixLanguage.forLayout(layoutLanguage.code, selected)
+        runTextFix(selected, fixLanguage)
     }
 
-    private fun runTextFix(selected: String) {
+    private fun runTextFix(selected: String, language: FixLanguage) {
         val generation = ++fixGeneration
         view?.openTextFix()
-        if (!TextFixStore.ready(this)) {
-            view?.textFixPanel?.showNeedDownload { downloadTextModelForFix() }
+        if (!TextFixStore.ready(this, language)) {
+            view?.textFixPanel?.showNeedDownload(language) { downloadTextModelForFix(language) }
             return
         }
-        correctTextInBackground(selected, generation)
+        correctTextInBackground(selected, language, generation)
     }
 
-    private fun correctTextInBackground(selected: String, generation: Int) {
+    private fun correctTextInBackground(selected: String, language: FixLanguage, generation: Int) {
         view?.textFixPanel?.showChecking()
         thread(name = "hex-text-fix") {
             val outcome = runCatching {
-                val corrector = SageCorrector(TextFixStore.dir(applicationContext))
-                try {
-                    corrector.correct(selected)
-                } finally {
-                    corrector.close()
-                }
+                TextFixEngine.correct(language, TextFixStore.dir(applicationContext, language), selected)
             }
             main.post {
                 if (generation != fixGeneration) return@post
@@ -324,24 +322,22 @@ class HexKeyboard : InputMethodService() {
         }
     }
 
-    internal fun downloadTextModelForFix() {
+    internal fun downloadTextModelForFix(language: FixLanguage = fixLanguage) {
         val selected = fixOriginal ?: return
         val generation = fixGeneration
         view?.textFixPanel?.showDownloading(0)
-        thread(name = "hex-text-fix-download") {
-            try {
-                TextFixStore.download(applicationContext) { percent ->
-                    main.post { if (generation == fixGeneration) view?.textFixPanel?.showDownloading(percent) }
-                }
-                main.post { if (generation == fixGeneration) correctTextInBackground(selected, generation) }
-            } catch (e: Exception) {
+        TextFixStore.download(
+            applicationContext, language,
+            onProgress = { percent -> main.post { if (generation == fixGeneration) view?.textFixPanel?.showDownloading(percent) } },
+            onDone = { failure ->
                 main.post {
-                    if (generation == fixGeneration) {
-                        view?.textFixPanel?.showError(e.message ?: getString(R.string.text_fix_error)) { downloadTextModelForFix() }
-                    }
+                    if (generation != fixGeneration) return@post
+                    if (failure != null) {
+                        view?.textFixPanel?.showError(failure.message ?: getString(R.string.text_fix_error)) { downloadTextModelForFix(language) }
+                    } else correctTextInBackground(selected, language, generation)
                 }
-            }
-        }
+            },
+        )
     }
 
     /** "Insert text": replaces the selection when it is still the same, otherwise copies the correction. */
@@ -646,6 +642,14 @@ class HexKeyboard : InputMethodService() {
     internal fun openKeyboardSettings() = startActivity(Intent(this, MainActivity::class.java)
         .putExtra(MainActivity.EXTRA_PAGE, MainActivity.PAGE_KEYBOARD)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+
+    /** The strip's Donuts button: the project's Boosty page in the browser. */
+    internal fun openDonate() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://boosty.to/argoagentic"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {}
+    }
 
     /** Settings › Keyboard › Height or Labs › Keyboard › Custom height changed: the keys are built again at the new size, at once unless a
      * dictation is running (its bar stays until it ends; the next time the keyboard opens has them). */

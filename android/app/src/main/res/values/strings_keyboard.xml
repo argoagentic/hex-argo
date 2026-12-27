@@ -56,8 +56,8 @@
     <string name="keyboard_keep">Keep %1$s</string>
     <string name="keyboard_suggest">Suggest %1$s</string>
     <string name="keyboard_suggest_emoji">Suggest emoji %1$s</string>
-    <string name="keyboard_menu">Hex ArgoA menu</string>
-    <string name="keyboard_menu_open">Hex ArgoA menu</string>
+    <string name="keyboard_menu">Menu</string>
+    <string name="keyboard_menu_open">Menu</string>
     <string name="keyboard_menu_done">Done</string>
     <string name="keyboard_menu_more" translatable="false">⋯</string>
     <string name="keyboard_numbers_label" translatable="false">\?123</string>
@@ -116,6 +116,7 @@
     <string name="keyboard_menu_feedback">Typing feedback</string>
     <string name="keyboard_menu_accents">More characters</string>
     <string name="keyboard_menu_clipboard">Clipboard</string>
+    <string name="keyboard_donuts" translatable="false">Donuts</string>
     <string name="keyboard_paste_copied">Paste “%1$s”</string>
     <string name="keyboard_menu_volume">Volume</string>
     <string name="keyboard_clipboard_empty">Copied text shows here</string>

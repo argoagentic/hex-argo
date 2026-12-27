@@ -43,6 +43,7 @@ class TextFixActivity : ComponentActivity() {
     private var shared = false
     private var editorText by mutableStateOf("")
     private var state by mutableStateOf<FixState>(FixState.Loading)
+    private var language = FixLanguage.Russian
     private val editorMode get() = selectedText == null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,48 +91,56 @@ class TextFixActivity : ComponentActivity() {
         if (!text.isNullOrEmpty()) editorText = text
     }
 
+    private fun defaultLanguage(): FixLanguage {
+        val locale = resources.configuration.locales[0].language.lowercase()
+        return if (locale == "ru" || locale == "be" || locale == "uk" || locale == "kk") FixLanguage.Russian else FixLanguage.English
+    }
+
     private fun fixEditorText() {
         val text = editorText.trim()
-        if (text.isNotEmpty()) runFix(text)
+        if (text.isEmpty()) return
+        val picked = FixLanguage.forText(text, defaultLanguage())
+        language = picked
+        if (TextFixStore.ready(this, picked)) runFix(text, picked)
+        else state = FixState.NeedDownload(picked)
     }
 
     private fun start() {
         val text = selectedText
-        when {
-            text != null && TextFixStore.ready(this) -> runFix(text)
-            text != null -> state = FixState.NeedDownload
-            TextFixStore.ready(this) -> state = FixState.Editor
-            else -> state = FixState.NeedDownload
+        if (text == null) {
+            state = FixState.Editor
+            return
         }
+        val picked = FixLanguage.forText(text, defaultLanguage())
+        language = picked
+        if (TextFixStore.ready(this, picked)) runFix(text, picked)
+        else state = FixState.NeedDownload(picked)
     }
 
     private fun startDownload() {
+        val picked = language
         state = FixState.Downloading(0)
-        thread(name = "hex-fix-download") {
-            try {
-                TextFixStore.download(applicationContext) { percent ->
-                    runOnUiThread { state = FixState.Downloading(percent) }
-                }
+        TextFixStore.download(
+            applicationContext, picked,
+            onProgress = { percent -> runOnUiThread { state = FixState.Downloading(percent) } },
+            onDone = { failure ->
                 runOnUiThread {
-                    val text = selectedText
-                    if (text != null) runFix(text) else state = FixState.Editor
+                    if (failure != null) {
+                        state = FixState.Error(failure.message ?: getString(R.string.text_fix_error))
+                    } else {
+                        val text = selectedText
+                        if (text != null) runFix(text, picked) else state = FixState.Editor
+                    }
                 }
-            } catch (e: Exception) {
-                runOnUiThread { state = FixState.Error(e.message ?: getString(R.string.text_fix_error)) }
-            }
-        }
+            },
+        )
     }
 
-    private fun runFix(text: String) {
+    private fun runFix(text: String, picked: FixLanguage) {
         state = FixState.Correcting
         thread(name = "hex-fix-run") {
             try {
-                val corrector = SageCorrector(TextFixStore.dir(applicationContext))
-                val corrected = try {
-                    corrector.correct(text)
-                } finally {
-                    corrector.close()
-                }
+                val corrected = TextFixEngine.correct(picked, TextFixStore.dir(applicationContext, picked), text)
                 runOnUiThread {
                     state = if (corrected.trim() == text.trim()) FixState.NoChanges
                     else FixState.Review(text, corrected)
@@ -156,7 +165,7 @@ class TextFixActivity : ComponentActivity() {
     sealed interface FixState {
         data object Loading : FixState
         data object Editor : FixState
-        data object NeedDownload : FixState
+        data class NeedDownload(val language: FixLanguage) : FixState
         data class Downloading(val percent: Int) : FixState
         data object Correcting : FixState
         data class Review(val original: String, val corrected: String) : FixState
@@ -205,8 +214,12 @@ private fun FixScreen(
                     OutlinedButton(onClick = onPaste) { Text(stringResource(R.string.text_fix_paste)) }
                     OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.text_fix_cancel)) }
                 }
-                TextFixActivity.FixState.NeedDownload -> {
-                    Text(stringResource(R.string.text_fix_download_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is TextFixActivity.FixState.NeedDownload -> {
+                    val detail = stringResource(
+                        if (state.language == FixLanguage.Russian) R.string.text_fix_model_ru_detail else R.string.text_fix_model_en_detail,
+                        TextFixStore.megabytes(state.language),
+                    )
+                    Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onDownload) { Text(stringResource(R.string.text_fix_download)) }
                     OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.text_fix_cancel)) }
                 }

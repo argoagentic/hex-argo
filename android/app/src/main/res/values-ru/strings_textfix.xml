@@ -23,4 +23,12 @@
     <string name="text_fix_ready">Модель проверки текста скачана и готова.</string>
     <string name="text_fix_error">Не удалось проверить текст.</string>
     <string name="text_fix_settings">Проверка текста</string>
+    <string name="text_fix_download_settings">Загрузить модель для проверки орфографии</string>
+    <string name="text_fix_download_settings_detail">Выберите русскую или английскую модель, скачайте её один раз и проверяйте текст без интернета.</string>
+    <string name="text_fix_models_title">Модели проверки орфографии</string>
+    <string name="text_fix_models_note">Проверка текста выбирает модель по языку клавиатуры: русскую для русской клавиатуры, английскую для английской. Скачанная модель используется везде, где язык совпадает.</string>
+    <string name="text_fix_model_ru">Русская орфография и пунктуация</string>
+    <string name="text_fix_model_en">Английская орфография и грамматика</string>
+    <string name="text_fix_model_ru_detail">Модель sage-fredt5 исправляет русскую орфографию, пунктуацию и часть грамматики. Разовая загрузка около %1$d МБ, работает без интернета.</string>
+    <string name="text_fix_model_en_detail">Модель GEC T5 исправляет английскую орфографию и грамматику и сохраняет ваши слова, если исправление неуверенное. Разовая загрузка около %1$d МБ, работает без интернета.</string>
 </resources>

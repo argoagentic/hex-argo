@@ -39,8 +39,8 @@
     <string name="keyboard_keep">%1$s behalten</string>
     <string name="keyboard_suggest">%1$s vorschlagen</string>
     <string name="keyboard_suggest_emoji">Emoji %1$s vorschlagen</string>
-    <string name="keyboard_menu">Hex-Menü</string>
-    <string name="keyboard_menu_open">Hex-Menü</string>
+    <string name="keyboard_menu">Menü</string>
+    <string name="keyboard_menu_open">Menü</string>
     <string name="keyboard_menu_done">Fertig</string>
     <string name="keyboard_numbers">Zahlen und Symbole</string>
     <string name="keyboard_letters">Buchstaben</string>

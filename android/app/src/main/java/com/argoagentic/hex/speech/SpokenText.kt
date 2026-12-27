@@ -1,5 +1,6 @@
 package com.argoagentic.hex.speech
 
+import com.argoagentic.hex.textfix.HumanText
 import java.util.Locale
 
 /** iOS's DictationPipeline and TranscriptFormatter: string rules and Labs › Learn from my fixes' local word
@@ -13,7 +14,7 @@ internal object SpokenText {
     fun format(raw: String, options: SpeechOptions): String {
         val language = if (options.translate) "en" else options.spoken.code
         // A translated dictation is the model's English: none of this phone's Word replacements or learned fixes touch it.
-        val fixed = if (options.translate) raw else DictationFixes.apply(
+        val fixed = if (options.translate) HumanText.refine("", raw, "en") else DictationFixes.apply(
             WordReplacements.without(options.fixes, options.replacements), WordReplacements.apply(options.replacements, raw))
         val spelled = VocabularySpelling.apply(options.vocabulary, fixed)
         if (options.style == Style.Verbatim || raw.isBlank()) return finished(style(spelled, options.style, language), options, language)
