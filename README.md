@@ -27,7 +27,7 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.21.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+1. Download `hex-argo-android-0.2.22.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
 2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. Open Settings → Keyboard → Download spelling model and choose the Russian model (about 135 MB) or the English model (about 91 MB); each is downloaded once and works offline. `✨` picks the model by the keyboard language and offers the matching download if it is missing.
 3. On the first launch Hex ArgoA picks and downloads the GigaAM v4 model for Russian dictation from the phone's RAM: 8 GB and more Full F16, 6 GB Balanced Q8_0, 4 GB Compact Q6_K, 2 GB Light Q4_K_M. You can change it in Settings → Dictation → GigaAM v4. After an app update, if the chosen model differs from the recommended one, the app asks Yes or No: Yes downloads and activates the recommended model and deletes the other GigaAM models; No keeps the current model and asks again on the next update.
 4. Fix text:
@@ -106,7 +106,7 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.21.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+1. Скачайте `hex-argo-android-0.2.22.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
 2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. Откройте «Настройки → Клавиатура → Загрузить модель для проверки орфографии» и выберите русскую модель (около 135 МБ) или английскую (около 91 МБ); каждая скачивается один раз и работает без интернета. Кнопка `✨` выбирает модель по языку клавиатуры и предлагает скачать нужную, если её нет.
 3. При первом запуске Hex ArgoA сам выбирает и скачивает модель GigaAM v4 для русской диктовки по памяти телефона: 8 ГБ и больше — полная F16, 6 ГБ — сбалансированная Q8_0, 4 ГБ — компактная Q6_K, 2 ГБ — лёгкая Q4_K_M. Модель можно сменить в «Настройки → Диктовка → GigaAM v4». После обновления приложения, если выбранная модель отличается от рекомендуемой, приложение спрашивает «Да» или «Нет»: «Да» скачивает и включает рекомендуемую модель и удаляет остальные модели GigaAM; «Нет» оставляет текущую модель и повторяет вопрос при следующем обновлении.
 4. Исправление текста:

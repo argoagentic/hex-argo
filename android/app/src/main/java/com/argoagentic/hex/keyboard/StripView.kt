@@ -307,11 +307,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         speakText.apply {
             useInter(600); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
             includeFontPadding = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL; maxLines = 1
-            setPadding(dp(12), 0, dp(4), 0)
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, 0, dp(2), 0)
+            maxWidth = side + hexWidth + cancelWidth
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             visibility = GONE
         }
-        well.addView(speakText, FrameLayout.LayoutParams(-1, -1, Gravity.START or Gravity.CENTER_VERTICAL))
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
 
         cancelKey.apply {
@@ -338,6 +339,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             setOnTouchListener { v, e -> hexTouch(v, e) }
         }
         addView(hexKey, LayoutParams(hexWidth, -1))
+        // While recording the hexagon is hidden: «Говорите» sits in its place at the far left.
+        addView(speakText, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+            Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = side })
         placeHexKey()
         showIdle(true)
         if (season) post { if (isAttachedToWindow) maybeStartSnow() }
