@@ -1,6 +1,6 @@
 <resources>
     <!-- 键盘自己的字符串（简体中文），与应用的分开。 -->
-    <string name="keyboard_hint_hold">点按六边形</string>
+    <string name="keyboard_hint_hold">点按六边形或麦克风</string>
     <string name="keyboard_hint_password">密码框中不能听写</string>
     <string name="keyboard_hint_microphone">请在 Hex ArgoA 中允许使用麦克风</string>
     <!-- Labs › Keyboard › Hardware keyboard: 连接蓝牙或 USB 键盘时的不带按键的条。 -->

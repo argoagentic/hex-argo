@@ -10,7 +10,7 @@
     <string name="keyboard_hint_microphone">Allow the microphone in Hex ArgoA Preview</string>
     <!-- The Privacy page's last paragraph: the update check Play builds don't have (main's settings_privacy_updates is empty). -->
     <string name="settings_privacy_updates">To find updates, Hex ArgoA Preview asks GitHub for its latest version when you open it and at most once a day from the keyboard. That request carries nothing about you or what you type, though GitHub sees your internet address, as with any website. Turn it off with Check for updates automatically.</string>
-    <string name="updates_available">Hex ArgoA Preview %1$s (build %2$d) is available</string>
+    <string name="updates_available">Hex ArgoA Preview %1$s is available</string>
     <string name="updates_update">Download update</string>
     <string name="updates_browser_note">Your browser downloads it from GitHub. Open the download and tap Update when Android asks. The first time, Android asks you to allow your browser to install apps. Allow it, go back, and tap the download again.</string>
     <string name="updates_keyboard_note">Updating closes the keyboard for a moment. Tap a text field to bring it back.</string>
@@ -22,6 +22,6 @@
     <string name="updates_current">Up to date</string>
     <string name="updates_check_failed">Couldn’t check</string>
     <string name="updates_ready">Update available</string>
-    <string name="updates_strip">Hex ArgoA Preview update available</string>
+    <string name="updates_strip">Hex ArgoA Preview update %1$s is available. Open the menu.</string>
     <string name="updates_strip_dismiss">Dismiss</string>
 </resources>

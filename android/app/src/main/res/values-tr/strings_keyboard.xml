@@ -1,6 +1,6 @@
 <resources>
     <!-- Klavyenin kendi dizeleri (Türkçe), uygulamanınkilerden ayrı. -->
-    <string name="keyboard_hint_hold">Altıgene dokun</string>
+    <string name="keyboard_hint_hold">Altıgene veya mikrofona dokun</string>
     <string name="keyboard_hint_password">Parola alanlarında dikte kapalı</string>
     <string name="keyboard_hint_microphone">Hex ArgoA\'te mikrofona izin verin</string>
     <!-- Labs › Keyboard › Hardware keyboard: Bluetooth veya USB klavye bağlıyken tuşsuz şerit. -->

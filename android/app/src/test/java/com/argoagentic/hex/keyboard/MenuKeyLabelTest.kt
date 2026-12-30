@@ -36,6 +36,6 @@ class MenuKeyLabelTest {
     }
 
     @Test fun theRussianHintNamesTheHexagon() {
-        assertEquals("Нажми гексагон", strings("keyboard_hint_hold")["values-ru"])
+        assertEquals("Нажми гексагон или микрофон", strings("keyboard_hint_hold")["values-ru"])
     }
 }

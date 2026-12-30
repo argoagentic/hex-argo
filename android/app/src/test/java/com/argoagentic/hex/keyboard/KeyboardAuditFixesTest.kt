@@ -139,9 +139,11 @@ class KeyboardAuditFixesTest {
     private class RecordingSurface : KeyboardSurface {
         var lastPage: KeyboardPage? = null
         var lastShown: List<Suggestion?> = emptyList()
+        var hexMenus = 0
         override fun showPage(page: KeyboardPage) { lastPage = page }
         override fun shown(slots: List<Suggestion?>) { lastShown = slots }
         override fun undoDictation(shown: Boolean) {}
+        override fun showHexMenu() { hexMenus++ }
     }
 
     private companion object {
@@ -299,6 +301,19 @@ class KeyboardAuditFixesTest {
         assertEquals(2 to 2, selEditor.selections.last())
         cursorSlide.moveTo(0)
         assertEquals(3 to 7, selEditor.selections.last())
+    }
+
+    @Test fun cursorMoveOrSelectionOpensTheHexagonMenu() {
+        val h = Harness("Hello world", selStart = 11, selEnd = 11)
+        h.engine.updateSelection(11, 11, 5, 5)
+        assertEquals(1, h.surface.hexMenus)
+        h.engine.updateSelection(5, 5, 0, 5)
+        assertEquals(2, h.surface.hexMenus)
+        // Our own letter commits must not open the menu.
+        val typed = Harness("")
+        typed.tap("abc")
+        typed.engine.updateSelection(0, 0, 3, 3)
+        assertEquals(0, typed.surface.hexMenus)
     }
 
     @Test fun slidesReportOnlyRealStepsForTheirTicks() {

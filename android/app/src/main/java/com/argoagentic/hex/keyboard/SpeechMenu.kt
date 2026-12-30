@@ -2,6 +2,7 @@ package com.argoagentic.hex.keyboard
 
 import android.content.Context
 import android.media.AudioManager
+import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -12,6 +13,7 @@ import com.argoagentic.hex.label
 import com.argoagentic.hex.speech.DictationLanguage
 import com.argoagentic.hex.speech.SpokenCleanup
 import com.argoagentic.hex.speech.Style
+import com.argoagentic.hex.updates.Updates
 import com.argoagentic.hex.useInter
 import kotlin.math.roundToInt
 
@@ -22,6 +24,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
+        Update(R.string.keyboard_menu_update),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
@@ -29,9 +32,12 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
     private val clipboard = ClipboardPage(context, body, paste = { close(); ime.pasteCopied(it) }, redraw = { show(Page.Clipboard) })
     private var direct = false
     private val prefs get() = ime.preferences
-    init { addView(body); isFillViewport = true }
+    init {
+        addView(body); isFillViewport = true
+        Updates.setMenuListener { if (page == Page.Home || page == Page.Update) show(page) }
+    }
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
-    private fun s(id: Int) = context.getString(id)
+    private fun s(id: Int, vararg args: Any) = if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
     private fun more(value: String) = context.getString(R.string.keyboard_menu_more_value, value)
     private fun onOff(on: Boolean) = s(if (on) R.string.keyboard_on else R.string.keyboard_off)
     private val chosen get() = s(R.string.keyboard_menu_chosen)
@@ -62,6 +68,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         page = next; title(s(next.title)); body.removeAllViews(); if (!again) scrollTo(0, 0)
         when (next) {
             Page.Home -> {
+                updateHomeRow()
                 // Labs › Keyboard › Clipboard history; never in a password field.
                 if (ime.feedback.clipboardHistory && !ime.engine.secure)
                     row(s(R.string.keyboard_menu_clipboard), s(R.string.keyboard_menu_arrow)) { clipboardPage(direct = false) }
@@ -119,7 +126,68 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             }
             Page.Accents -> Unit
             Page.Clipboard -> clipboard.fill()
+            Page.Update -> updatePage()
         }
+    }
+
+    private fun updateHomeRow() {
+        when (val state = Updates.state.value) {
+            is Updates.State.Available -> row(s(R.string.updates_available, state.release.version), s(R.string.keyboard_menu_arrow)) { show(Page.Update) }
+            is Updates.State.Downloading -> row(s(R.string.updates_downloading, state.percent), s(R.string.keyboard_menu_arrow)) { show(Page.Update) }
+            is Updates.State.Ready -> row(s(R.string.updates_ready), s(R.string.keyboard_menu_arrow)) { show(Page.Update) }
+            is Updates.State.Installing -> row(s(R.string.updates_installing), "") { show(Page.Update) }
+            is Updates.State.Failed -> row(s(R.string.updates_failed), s(R.string.keyboard_menu_arrow)) { show(Page.Update) }
+            is Updates.State.CheckFailed -> row(s(R.string.updates_check_failed), s(R.string.keyboard_menu_arrow)) { Updates.checkNow(context) }
+            else -> Unit
+        }
+    }
+
+    private fun updatePage() {
+        when (val state = Updates.state.value) {
+            is Updates.State.Available -> {
+                plainRow(s(R.string.updates_available, state.release.version))
+                plainRow(Formatter.formatShortFileSize(context, state.release.size))
+                state.release.notes.forEach { plainRow(it) }
+                if (Updates.isMetered(context)) {
+                    row(s(R.string.updates_mobile), "") { Updates.download(context, allowMobile = true) }
+                } else {
+                    row(s(R.string.updates_update), "") { Updates.download(context) }
+                }
+            }
+            is Updates.State.Downloading -> {
+                plainRow(s(R.string.updates_downloading, state.percent))
+                row(s(R.string.updates_cancel), "") { Updates.cancelDownload(context) }
+            }
+            is Updates.State.Ready -> {
+                plainRow(s(R.string.updates_ready))
+                if (!Updates.canInstall(context)) row(s(R.string.updates_permission), "") { Updates.openInstallPermission(context) }
+                else row(s(R.string.updates_install), "") { Updates.install(context) }
+                plainRow(s(R.string.updates_install_note))
+            }
+            is Updates.State.Installing -> plainRow(s(R.string.updates_installing))
+            is Updates.State.Failed -> {
+                plainRow(s(R.string.updates_failed))
+                if (Updates.hasFile(context, state.release)) row(s(R.string.updates_install), "") { Updates.install(context) }
+                else if (Updates.isMetered(context)) row(s(R.string.updates_mobile), "") { Updates.download(context, allowMobile = true) }
+                else row(s(R.string.updates_retry), "") { Updates.download(context) }
+            }
+            Updates.State.Checking -> plainRow(s(R.string.updates_checking))
+            Updates.State.Current -> plainRow(s(R.string.updates_current))
+            is Updates.State.CheckFailed -> {
+                plainRow(s(R.string.updates_check_failed))
+                row(s(R.string.updates_retry), "") { Updates.checkNow(context) }
+            }
+            Updates.State.Idle -> row(s(R.string.updates_check_now), "") { Updates.checkNow(context) }
+        }
+    }
+
+    private fun plainRow(label: String) {
+        val line = TextView(context).apply {
+            text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(450); includeFontPadding = false
+            setTextColor(context.getColor(R.color.quiet)); setPadding(dp(16), dp(8), dp(16), dp(8))
+            maxLines = 4
+        }
+        body.addView(line, LinearLayout.LayoutParams(-1, -2))
     }
 
     /** Android chooses the stream (media while something plays, else its default), as a volume key would; ADJUST_SAME

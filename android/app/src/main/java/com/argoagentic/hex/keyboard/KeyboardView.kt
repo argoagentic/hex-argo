@@ -12,6 +12,7 @@ import androidx.core.view.doOnPreDraw
 import com.argoagentic.hex.R
 import com.argoagentic.hex.speech.SpeechPhase
 import com.argoagentic.hex.typing.Suggestion
+import com.argoagentic.hex.updates.Updates
 
 /** The keyboard's root view: the strip, then the keys or the Hex menu in their place. [compact] is Labs › Keyboard ›
  * Hardware keyboard: the strip alone, the keys left out, while a Bluetooth or USB keyboard is attached. */
@@ -73,6 +74,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun shown(slots: List<Suggestion?>) = strip.suggestions(slots)
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
+    override fun showHexMenu() = strip.openDrawer()
     fun notice(notice: StripNotice?) = strip.notice(notice)
     /** The strip's notice showing now, if any. */
     val shownNotice get() = strip.shownNotice
@@ -106,6 +108,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         resizeMenu()
         keys.visibility = GONE; menu.visibility = VISIBLE
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
+        Updates.menuOpened(context)
     }
     fun openLanguageMenu() { openMenu(); menu.language() }
     /** Globe key: switches to the next selected keyboard language and closes any open panel. */

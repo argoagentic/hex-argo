@@ -463,7 +463,7 @@ class HexKeyboard : InputMethodService() {
             // collapsed bar in the same field, a word half-typed before Voice only keeps its suggestions.
             engine.configureTyping(keepWord = keepDictation)
             view?.status(capture.phase, idleHint())
-            Updates.keyboardShown(this, engine.secure) { view?.notice(it) }
+            Updates.keyboardShown(this, engine.secure, { view?.notice(it) }, { view?.openMenu() })
             viewing = true
             watchClipboard()
             // Only Show keyboard (or the lab going off) offers a dictation waiting from the collapsed bar; the voice
@@ -542,8 +542,8 @@ class HexKeyboard : InputMethodService() {
         if (typeChanged) view?.closeMenu(configure = false)
         engine.configureTyping()
         view?.status(capture.phase, idleHint())
-        // Hex Preview's update line (Play builds have none); never in a password field.
-        Updates.keyboardShown(this, engine.secure) { view?.notice(it) }
+        // The update line in the strip; never in a password field.
+        Updates.keyboardShown(this, engine.secure, { view?.notice(it) }, { view?.openMenu() })
         if (BuildConfig.DIAGNOSTICS) Diagnostics.keyboardShown(this, info.packageName, engine.secure) { view?.notice(it) }
         viewing = true
         watchClipboard()

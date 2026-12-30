@@ -482,6 +482,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         idleRow.addView(clipKeysRow, params)
     }
 
+    /** A selection or a cursor tap in the text opens the left hexagon tools menu. */
+    fun openDrawer() { setDrawerOpen(true) }
+
     private fun setDrawerOpen(open: Boolean, animate: Boolean = true) {
         val allowed = open && idle && !choosing && !compact
         if (drawerOpen == allowed) return

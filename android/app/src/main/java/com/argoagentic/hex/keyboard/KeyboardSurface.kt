@@ -14,4 +14,6 @@ internal interface KeyboardSurface {
     fun undoDictation(shown: Boolean)
     /** The strip's tools changed (Labs › Keyboard › Keyboard tools): Undo follows the last autocorrection. */
     fun toolsChanged() {}
+    /** The cursor moved in the text or the text was selected: open the left hexagon tools menu. */
+    fun showHexMenu() {}
 }

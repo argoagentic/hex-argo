@@ -281,10 +281,17 @@ internal class KeyboardEngine(
 
     fun updateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int) {
         tracker.observe()
+        val trackedStart = selStart
+        val trackedEnd = selEnd
+        val selectionChanged = oldSelStart != newSelStart || oldSelEnd != newSelEnd
+        val selecting = newSelStart != newSelEnd
+        val ownEcho = !selecting && (newSelStart == expectedCaret || newSelStart in pendingCarets ||
+            newSelStart == trackedStart && newSelEnd == trackedEnd)
+        val userMoved = selectionChanged && !secure && !keyEventEditor && !swiping && !ownEcho
         selectionSeq++
         selStart = newSelStart; selEnd = newSelEnd
         dictated?.let { if (!undoable(it)) offerUndo(null) }
-        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
+        if (selectionChanged) {
             if (expectedCaret >= 0) {
                 if (newSelStart == expectedCaret && newSelEnd == expectedCaret) {
                     pendingCarets.clear()
@@ -320,6 +327,9 @@ internal class KeyboardEngine(
             refreshCaps()
             // The strip's Undo tool follows the autocorrection still being right before the cursor.
             if (feedback.keyboardTools && undo != null) surface?.toolsChanged()
+            if (userMoved && (newSelStart != newSelEnd || newSelStart != trackedStart || newSelEnd != trackedEnd)) {
+                surface?.showHexMenu()
+            }
         }
     }
 

@@ -18,9 +18,13 @@ Feedback and links
 
 Hex ArgoA does not send feedback or diagnostics automatically. The "Send feedback" row opens the project's GitHub Issues page in your browser; nothing is sent until you submit the form there, and GitHub handles that data under its own privacy policy. Other links to the project open github.com in your browser.
 
+Updates
+
+To find updates, Hex ArgoA asks GitHub for its latest version when the app starts, when the keyboard menu opens and at most once a day from the keyboard. The request carries no account, settings or text, but GitHub sees your internet address. An update downloads only after you accept it. Hex ArgoA checks the APK size, SHA-256, package name, version and signature, then Android's installer asks you to confirm. Updating closes the keyboard for a few seconds.
+
 Permissions
 
-The microphone is used only while you dictate. The keyboard permission is required for Hex ArgoA to work as an Android keyboard. Network access is used for model downloads and for opening project links.
+The microphone is used only while you dictate. The keyboard permission is required for Hex ArgoA to work as an Android keyboard. Network access is used for model and update downloads and for opening project links. Install permission is used only for an update you accept in Hex ArgoA.
 
 Contact
 

@@ -101,10 +101,11 @@ android {
         applicationId = "com.argoagentic.hex"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.2.18"
+        versionCode = 19
+        versionName = "0.2.19"
         // Labs › Diagnostics: Hex ArgoA Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
+        buildConfigField("String", "UPDATE_CHANNEL", "\"https://github.com/argoagentic/hex-argo/releases/latest/download/update.json\"")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild.cmake {
             arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
@@ -146,7 +147,7 @@ android {
             applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("preview")
             matchingFallbacks += "release"
-            resValue("string", "update_channel", previewChannel)
+            buildConfigField("String", "UPDATE_CHANNEL", "\"$previewChannel\"")
             buildConfigField("boolean", "DIAGNOSTICS", "true")
         }
     }
