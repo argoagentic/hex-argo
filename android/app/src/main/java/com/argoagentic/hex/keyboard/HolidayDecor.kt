@@ -12,4 +12,7 @@ internal object HolidayDecor {
 
     fun shouldSnow(date: LocalDate, lastSnowDate: String?): Boolean =
         inSeason(date) && lastSnowDate != date.toString()
+
+    /** The New Year card shows in the menu during the season, never in a password field. */
+    fun showCard(date: LocalDate = LocalDate.now(), secure: Boolean): Boolean = inSeason(date) && !secure
 }

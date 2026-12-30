@@ -75,6 +75,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
     override fun showHexMenu() = strip.openDrawer()
+    override fun closeHexMenu() = strip.closeDrawer()
     fun notice(notice: StripNotice?) = strip.notice(notice)
     /** The strip's notice showing now, if any. */
     val shownNotice get() = strip.shownNotice

@@ -140,10 +140,12 @@ class KeyboardAuditFixesTest {
         var lastPage: KeyboardPage? = null
         var lastShown: List<Suggestion?> = emptyList()
         var hexMenus = 0
+        var hexMenusClosed = 0
         override fun showPage(page: KeyboardPage) { lastPage = page }
         override fun shown(slots: List<Suggestion?>) { lastShown = slots }
         override fun undoDictation(shown: Boolean) {}
         override fun showHexMenu() { hexMenus++ }
+        override fun closeHexMenu() { hexMenusClosed++ }
     }
 
     private companion object {
@@ -314,6 +316,29 @@ class KeyboardAuditFixesTest {
         typed.tap("abc")
         typed.engine.updateSelection(0, 0, 3, 3)
         assertEquals(0, typed.surface.hexMenus)
+        // A picked suggestion's own cursor echo must not open it either.
+        val picked = Harness("")
+        picked.tap("hel")
+        picked.engine.pickSuggestion("Hello")
+        picked.engine.updateSelection(3, 3, 6, 6)
+        assertEquals(0, picked.surface.hexMenus)
+    }
+
+    @Test fun manualTypingDeleteSymbolsAndSwipeCloseTheHexagonMenu() {
+        val h = Harness("")
+        val p = h.grid.centres.getValue('a')
+        h.engine.letter("a", p.x, p.y, h.grid)
+        assertEquals(1, h.surface.hexMenusClosed)
+        h.engine.space()
+        assertEquals(2, h.surface.hexMenusClosed)
+        h.engine.delete()
+        assertEquals(3, h.surface.hexMenusClosed)
+        h.engine.type("1")
+        assertEquals(4, h.surface.hexMenusClosed)
+        h.engine.quote('\'')
+        assertEquals(5, h.surface.hexMenusClosed)
+        h.engine.beginSwipe()
+        assertEquals(6, h.surface.hexMenusClosed)
     }
 
     @Test fun slidesReportOnlyRealStepsForTheirTicks() {

@@ -1,10 +1,13 @@
 package com.argoagentic.hex.keyboard
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -13,8 +16,11 @@ import com.argoagentic.hex.label
 import com.argoagentic.hex.speech.DictationLanguage
 import com.argoagentic.hex.speech.SpokenCleanup
 import com.argoagentic.hex.speech.Style
+import com.argoagentic.hex.stats.KeyboardStats
+import com.argoagentic.hex.updates.DownloadCount
 import com.argoagentic.hex.updates.Updates
 import com.argoagentic.hex.useInter
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Stays inside the IME window; opening a choice never changes the active editor. */
@@ -24,17 +30,23 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
-        Update(R.string.keyboard_menu_update),
+        Update(R.string.keyboard_menu_update), Card(R.string.keyboard_menu_card), Stats(R.string.keyboard_menu_stats),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
     /** Labs › Keyboard › Clipboard history's page; [direct]: opened from the strip's tool, so going back leaves the menu. */
-    private val clipboard = ClipboardPage(context, body, paste = { close(); ime.pasteCopied(it) }, redraw = { show(Page.Clipboard) })
     private var direct = false
+    private val clipboard = ClipboardPage(context, body, paste = { close(); ime.pasteCopied(it) },
+        redraw = { show(Page.Clipboard) }, back = { if (direct) close() else home() })
     private val prefs get() = ime.preferences
     init {
         addView(body); isFillViewport = true
         Updates.setMenuListener { if (page == Page.Home || page == Page.Update) show(page) }
+        DownloadCount.listener = { post { if (isAttachedToWindow && page == Page.Stats) show(Page.Stats) } }
+    }
+    override fun onDetachedFromWindow() {
+        if (DownloadCount.listener != null) DownloadCount.listener = null
+        super.onDetachedFromWindow()
     }
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
     private fun s(id: Int, vararg args: Any) = if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
@@ -69,6 +81,9 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         when (next) {
             Page.Home -> {
                 updateHomeRow()
+                row(s(R.string.keyboard_menu_stats), s(R.string.keyboard_menu_arrow)) { show(Page.Stats) }
+                if (HolidayDecor.showCard(secure = ime.engine.secure))
+                    row(s(R.string.keyboard_menu_card), s(R.string.keyboard_menu_arrow)) { show(Page.Card) }
                 // Labs › Keyboard › Clipboard history; never in a password field.
                 if (ime.feedback.clipboardHistory && !ime.engine.secure)
                     row(s(R.string.keyboard_menu_clipboard), s(R.string.keyboard_menu_arrow)) { clipboardPage(direct = false) }
@@ -127,7 +142,74 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Accents -> Unit
             Page.Clipboard -> clipboard.fill()
             Page.Update -> updatePage()
+            Page.Card -> holidayCard()
+            Page.Stats -> statsPage()
         }
+    }
+
+    private fun statsPage() {
+        val stats = KeyboardStats.summary(context)
+        DownloadCount.ensure(context)
+        plainRow(s(R.string.stats_manual))
+        plainRow(s(R.string.stats_manual_line, stats.manualWords, stats.manualChars))
+        val cpm = String.format(Locale.getDefault(), "%.0f", stats.manualCharsPerMinute)
+        plainRow(s(if (stats.personalSpeedKnown) R.string.stats_speed else R.string.stats_speed_approx, cpm))
+        plainRow(s(R.string.stats_opens, stats.keyboardOpens))
+        plainRow(s(R.string.stats_voice))
+        plainRow(s(R.string.stats_voice_line, stats.voiceWords, stats.voiceChars))
+        val averageSeconds = if (stats.voiceCount > 0) String.format(Locale.getDefault(), "%.0f", stats.voiceMs / 1000.0 / stats.voiceCount) else "0"
+        plainRow(s(R.string.stats_dictations, stats.voiceCount, averageSeconds))
+        plainRow(s(R.string.stats_saved))
+        val saved = stats.savedMs
+        val savedText = when {
+            saved < 60_000.0 -> s(R.string.stats_zero)
+            saved >= 3_600_000.0 -> s(R.string.stats_saved_hours, (saved / 3_600_000.0).toInt(), ((saved % 3_600_000.0) / 60_000.0).toInt())
+            else -> s(R.string.stats_saved_value, (saved / 60_000.0).toInt())
+        }
+        plainRow(savedText)
+        val downloads = DownloadCount.state.value
+        plainRow(if (downloads != null) s(R.string.stats_downloads, downloads) else s(R.string.stats_downloads_unknown))
+        plainRow(s(R.string.stats_note))
+        row(s(R.string.stats_reset), "") { KeyboardStats.reset(context); show(Page.Stats) }
+    }
+
+    private fun holidayCard() {
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(context.getColor(R.color.holiday_card_bg)) }
+        }
+        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(ImageView(context).apply { setImageResource(R.drawable.ic_holiday_tree) }, LinearLayout.LayoutParams(dp(78), dp(78)))
+        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        texts.addView(TextView(context).apply {
+            text = s(R.string.holiday_card_title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f); useInter(700)
+            includeFontPadding = false; setTextColor(context.getColor(R.color.holiday_card_ink)); maxLines = 2
+        })
+        texts.addView(TextView(context).apply {
+            text = s(R.string.holiday_card_wish); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); useInter(450)
+            includeFontPadding = false; setTextColor(context.getColor(R.color.holiday_card_body)); maxLines = 4
+            setPadding(0, dp(4), 0, 0)
+        })
+        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(top, LinearLayout.LayoutParams(-1, -2))
+        card.addView(View(context).apply { setBackgroundColor(context.getColor(R.color.garland_gold)) },
+            LinearLayout.LayoutParams(-1, maxOf(1, dp(1))).apply { topMargin = dp(10); bottomMargin = dp(8) })
+        card.addView(TextView(context).apply {
+            text = s(R.string.holiday_card_signature); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); useInter(600)
+            includeFontPadding = false; setTextColor(context.getColor(R.color.garland_gold)); maxLines = 1
+        })
+        card.addView(TextView(context).apply {
+            text = s(R.string.holiday_card_close); gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(600); includeFontPadding = false
+            setTextColor(context.getColor(R.color.holiday_card_bg)); minHeight = dp(46); isFocusable = true
+            contentDescription = s(R.string.holiday_card_close)
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(context.getColor(R.color.garland_gold)) }
+            setOnClickListener { home() }
+        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
+        body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(12), dp(10), dp(12), dp(10))
+        })
     }
 
     private fun updateHomeRow() {

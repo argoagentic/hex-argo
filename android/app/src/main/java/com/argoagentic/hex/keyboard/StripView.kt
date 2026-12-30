@@ -140,6 +140,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     private val well = FrameLayout(context)
     private val scope = DotScopeView(context)
+    private val speakText = TextView(context)
     private val cancelKey = FrameLayout(context)
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
@@ -297,11 +298,18 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
         well.background = shape(color(R.color.sheet), pill / 2f)
         well.clipToOutline = true
-        well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
+        well.addView(scope, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
         // TalkBack says "Recording" as the bar appears and "Transcribing" when it changes (a live region:
         // a pane title would stay behind as the keyboard window's name).
         scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        speakText.apply {
+            useInter(600); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
+            includeFontPadding = false; gravity = Gravity.CENTER; maxLines = 1
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = GONE
+        }
+        well.addView(speakText, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
 
         cancelKey.apply {
@@ -484,6 +492,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     /** A selection or a cursor tap in the text opens the left hexagon tools menu. */
     fun openDrawer() { setDrawerOpen(true) }
+
+    /** Manual typing or a swipe closes the left hexagon tools menu at once. */
+    fun closeDrawer() { setDrawerOpen(false, animate = false) }
 
     private fun setDrawerOpen(open: Boolean, animate: Boolean = true) {
         val allowed = open && idle && !choosing && !compact
@@ -752,6 +763,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         // Set just after the bar shows, so the live region announces it.
         val state = context.getString(if (processing) R.string.keyboard_transcribing else R.string.keyboard_recording)
         if (idle) scope.contentDescription = null else scope.postDelayed({ if (!this.idle) scope.contentDescription = state }, 200)
+        // Recording shows "Speak" in the strip; transcribing keeps its own status line.
+        speakText.visibility = if (idle) GONE else VISIBLE
+        speakText.text = context.getString(if (processing) R.string.keyboard_transcribing else R.string.keyboard_speak)
         if (idle || phase == SpeechPhase.Opening) scope.clear()
     }
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */

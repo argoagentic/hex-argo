@@ -17,4 +17,7 @@
     <color name="garland_blue">#5B8FD9</color>
     <color name="garland_string">#B08A45</color>
     <color name="snow_blue">#9CCBE8</color>
+    <color name="holiday_card_bg">#0F1A2E</color>
+    <color name="holiday_card_ink">#F5F1E8</color>
+    <color name="holiday_card_body">#DEE4EC</color>
 </resources>

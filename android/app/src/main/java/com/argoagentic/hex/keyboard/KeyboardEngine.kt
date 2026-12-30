@@ -56,6 +56,10 @@ internal class KeyboardEngine(
     private val fastTaps: () -> FastTaps? = { null },
     /** Labs › Keyboard › Learn new words: adds a spelling (and its model's language) to Android's personal dictionary. */
     private val learnWord: ((String, String) -> Unit)? = null,
+    /** Local usage statistics: typed text goes in for counting, never to storage; empty text marks an active key. */
+    private val manualText: (String) -> Unit = {},
+    /** Local usage statistics: characters and words inserted by a pick or a swipe. */
+    private val manualCount: (Int, Int) -> Unit = { _, _ -> },
 ) {
     private companion object {
         /** The fix and the decoder's readings wait for this pause in typing: working them out costs a
@@ -711,19 +715,21 @@ internal class KeyboardEngine(
     fun letter(text: String, x: Double, y: Double, grid: KeyGrid, explicit: Boolean = false, aimed: Boolean = true) {
         if (searched(text)) return
         if (!target.connected) return
+        surface?.closeHexMenu()
+        manualText(text)
         if (hangulKey(text) && composeHangul(text[0])) return
         val speed = keyIn()
         edited(); kept.drop()
         val w = word
-        if (w == null || symbols || !text.single().isLetter()) { type(text); return }
+        if (w == null || symbols || !text.single().isLetter()) { type(text, manual = false); return }
         undo = null
         if (w.token.isEmpty()) {
             val b = takeHeldSpace(before())
             prefix = b.takeLast(40); w.reset(b)
-            if (!w.startsWord(b) || !canEndWord()) { type(text); return }
+            if (!w.startsWord(b) || !canEndWord()) { type(text, manual = false); return }
         }
         clearSpaces()
-        if (w.token.length >= TypingWord.MAX_LENGTH) { type(text); return }
+        if (w.token.length >= TypingWord.MAX_LENGTH) { type(text, manual = false); return }
         val start = if (expectedCaret >= 0) expectedCaret else minOf(selStart, selEnd)
         recordExpectedCaret(if (start >= 0) start + text.length else -1)
         if (commitToTarget(text)) {
@@ -746,6 +752,8 @@ internal class KeyboardEngine(
      * Hex didn't start — and the app's own key handling types it as it always did. */
     fun hardwareLetter(text: String): Boolean {
         if (!hardwareTyping || text.length != 1 || !text[0].isLetter()) return false
+        surface?.closeHexMenu()
+        manualText(text)
         val w = word ?: return false
         var b = ""
         if (w.token.isEmpty()) {
@@ -761,7 +769,7 @@ internal class KeyboardEngine(
         }
         clearSpaces()
         // Longer than the word the keys read: the letter goes in as text, and the word in progress is left as typed.
-        if (w.token.length >= TypingWord.MAX_LENGTH) { type(text); return true }
+        if (w.token.length >= TypingWord.MAX_LENGTH) { type(text, manual = false); return true }
         val at = when {
             composing && composingStart >= 0 -> composingStart
             expectedCaret >= 0 -> expectedCaret
@@ -787,6 +795,8 @@ internal class KeyboardEngine(
      * own Delete, which reverts a correction still right before the cursor first ("teh" comes back from "the "). */
     fun hardwareBackspace(): Boolean {
         if (!hardwareTyping) return false
+        surface?.closeHexMenu()
+        manualText("")
         val w = word
         if (composing && w != null && w.token.isNotEmpty() && !hasSelection()) {
             edited(); kept.drop(); clearSpaces()
@@ -853,6 +863,7 @@ internal class KeyboardEngine(
      * goes in with its space before that text rather than a tap that does nothing. */
     fun pickSuggestion(text: String) {
         val w = word ?: return
+        surface?.closeHexMenu()
         if (pickSwiped(text)) return
         edited()
         if (secure || (symbols && w.token.isEmpty())) return
@@ -875,6 +886,7 @@ internal class KeyboardEngine(
         val keptBefore = if (old.isNotEmpty() && sameSpelling(text, old)) b.dropLast(old.length) else null
         val inserted = (if (lead) " " else "") + (if (holds) committed else "$committed ")
         if (replace(old, inserted)) {
+            manualCount((inserted.length - old.length).coerceAtLeast(0), 1)
             if (keptBefore != null) learn(w, old, keptBefore)
             // Looser fast taps: a correction picked for a fast word says its taps strayed further than they were read.
             if (old.isNotEmpty()) tuner?.picked(old, text, w.speed)
@@ -943,6 +955,8 @@ internal class KeyboardEngine(
     fun space(point: KeyPoint? = null, grid: KeyGrid? = null) {
         if (searched(" ")) return
         if (!target.connected) return
+        surface?.closeHexMenu()
+        manualText(" ")
         keyIn()
         edited()
         // The word a physical keyboard typed is composing text: a space replaces it, so it becomes plain text first.
@@ -1016,6 +1030,8 @@ internal class KeyboardEngine(
     fun quote(value: Char) {
         if (searched(value.toString())) return
         if (!target.connected) return
+        surface?.closeHexMenu()
+        manualText(value.toString())
         if (value == '"' && closeQuote(value)) return
         val b = before()
         val placed = if (smartQuotesHere()) SmartQuotes.typed(value, b.lastOrNull()) else value
@@ -1034,12 +1050,16 @@ internal class KeyboardEngine(
             inputDone()
             return
         }
-        type(placed.toString())
+        type(placed.toString(), manual = false)
     }
 
-    fun type(value: String) {
+    fun type(value: String, manual: Boolean = true) {
         if (searched(value)) return
         if (!target.connected) return
+        if (manual && value != " ") {
+            surface?.closeHexMenu()
+            manualText(value)
+        }
         keyIn()
         edited()
         // A mark or digit committed over a physical keyboard's word would replace it, as commitText does.
@@ -1108,6 +1128,8 @@ internal class KeyboardEngine(
     fun delete() {
         emojiQuery?.let { it.delete(); return }
         if (!target.connected) return
+        surface?.closeHexMenu()
+        manualText("")
         if (composeHangul(null)) return
         endComposing()
         keyIn(); kept.drop()
@@ -1156,6 +1178,8 @@ internal class KeyboardEngine(
 
     fun enter() {
         emojiQuery?.let { it.enter(); return }
+        surface?.closeHexMenu()
+        manualText("\n")
         edited()
         endComposing()
         val b = if (keyEventEditor) "" else before()
@@ -1206,6 +1230,8 @@ internal class KeyboardEngine(
      * repeats letters as before. */
     fun deleteWord(): Int {
         if (emojiQuery != null || !feedback.deleteWords || secure || keyEventEditor || selStart < 0 || selStart != selEnd || !target.connected) return -1
+        surface?.closeHexMenu()
+        manualText("")
         val before = target.before(2000) ?: return -1
         val length = DeleteSlide.wordLengths(before).firstOrNull() ?: return 0
         tracker.keyboardRemoved()
@@ -1215,6 +1241,8 @@ internal class KeyboardEngine(
     /** The delete slide lifted with words selected: they go. */
     fun deleteSelection() {
         if (emojiQuery != null || !target.connected) return
+        surface?.closeHexMenu()
+        manualText("")
         tracker.keyboardRemoved()
         edited(); adaptive?.forget()
         commitToTarget(""); resetTyping(); showStrip(emptyList())
@@ -1370,6 +1398,7 @@ internal class KeyboardEngine(
 
     /** A letter touch became a swipe: its key no longer types. Null when it can't be one here. */
     fun beginSwipe(): SwipeContext? {
+        surface?.closeHexMenu()
         if (!swipes) {
             if (swipeUnreadable && !toldSwipe) { toldSwipe = true; swipeUnavailable() }
             return null
@@ -1411,6 +1440,7 @@ internal class KeyboardEngine(
         val inserted = if (space) " $text" else text
         clearSpaces(); resetTyping()
         if (!commitToTarget(inserted)) return
+        manualCount(inserted.count { !it.isWhitespace() }, 1)
         swiped = Swiped(text, alternatives); takenBack = null
         swipeAnchor = advanceBefore(b, 0, inserted)
         showStrip(alternatives.map { Suggestion(it, Suggestion.Kind.Word) })

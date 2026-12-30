@@ -371,6 +371,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         if (notice != null) Label(notice, muted = true, size = 14, lines = 3)
                         if (testOnHome) PracticeCard(practice) { practice = it }
                         Updates.HomeCard()
+                        GigaamDownloadCard(speech, revision)
                         Card {
                             listOf(Page.Dictation, Page.Keyboard, Page.Privacy, Page.Labs).forEachIndexed { i, dest ->
                                 if (i != 0) Rule()
@@ -497,6 +498,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Spacer(Modifier.width(8.dp)); Label(stringResource(R.string.settings_privacy_line), weight = FontWeight.Medium, lines = Int.MAX_VALUE)
                         }
                         Label(stringResource(R.string.settings_privacy_detail), muted = true, size = 14, lines = Int.MAX_VALUE)
+                        Label(stringResource(R.string.settings_privacy_stats), muted = true, size = 14, lines = Int.MAX_VALUE)
                         // What each lab keeps, one row per lab under its own name: rows with no arrow, so they read as a
                         // list, not as links. The policy, one tap below, keeps the long form.
                         Label(stringResource(R.string.settings_privacy_labs), muted = true, size = 14, lines = Int.MAX_VALUE)
@@ -1025,6 +1027,30 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The GigaAM download's progress or error on Home, with Retry or Use mobile data; gone once ready. */
+@Composable private fun GigaamDownloadCard(speech: SpeechPreferences, revision: Int) {
+    val context = LocalContext.current
+    val model = remember(revision) { speech.gigaamModel }
+    val state = model.model.state.collectAsState().value
+    if (state == ModelStore.State.Ready || state == ModelStore.State.Available) return
+    Card {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Label(stringResource(R.string.gigaam_download_title), weight = FontWeight.SemiBold, mod = Modifier.weight(1f))
+                Label(stringResource(model.label), muted = true, size = 14)
+            }
+            Label(gigaamModelStatus(state, model.model.megabytes), size = 14)
+            modelAction(state)?.let { label ->
+                Action(stringResource(label)) {
+                    if (state == ModelStore.State.WaitingForWifi) model.model.useMobileData(context)
+                    else model.model.download(context)
                 }
             }
         }

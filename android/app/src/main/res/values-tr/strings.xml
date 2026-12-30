@@ -461,4 +461,5 @@
     <string name="quick_hint">Konuşun, sonra Dikteyi bitir\'e dokunun</string>
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
+    <string name="settings_privacy_stats">İstatistik yalnızca sayıları ve süreleri saklar: klavye açılışları, yazılan ve dikte edilen karakter ve kelimeler, etkin yazma süresi, dikte süresi ve önbelleğe alınan sürüm indirme sayısı. Metin, pano içeriği veya alan adlarını asla saklamaz. İstatistikler klavye menüsünden sıfırlanabilir. GitHub indirme sayısı isteği sizinle ilgili veri göndermez.</string>
 </resources>

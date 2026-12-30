@@ -136,8 +136,9 @@ internal class MicCapture(
     private val place: DictationPlace,
     private val update: (SpeechPhase, String?) -> Unit,
     private val meter: (Float) -> Unit,
-    /** The text, what was heard, the options it was written with and the field number [start] was given. */
-    private val insert: (String, String, SpeechOptions, Int) -> Unit,
+    /** The text, what was heard, the options it was written with, the field number [start] was given and the
+     * recording's length in milliseconds. */
+    private val insert: (String, String, SpeechOptions, Int, Long) -> Unit,
     /** Speech began in a recording started with a [SpeechEnd] (Labs › Dictation › Speech recognizer for apps). */
     private val speaking: () -> Unit = {},
 ) {
@@ -283,7 +284,7 @@ internal class MicCapture(
         while (queue.firstOrNull()?.done == true) {
             val next = queue.removeFirst()
             if (!next.left) shown = next.note ?: shown
-            next.text?.let { insert(it, next.heard ?: it, next.written ?: next.options, next.field) }
+            next.text?.let { insert(it, next.heard ?: it, next.written ?: next.options, next.field, next.recorded * 1000L / 16_000) }
             sound(next)
             next.spent?.let {
                 val times = durations(next, it, if (next.text != null) System.nanoTime() else 0L)

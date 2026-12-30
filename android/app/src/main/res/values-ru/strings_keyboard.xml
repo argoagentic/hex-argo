@@ -86,6 +86,7 @@
     <string name="keyboard_menu_feedback">Отклик при вводе</string>
     <string name="keyboard_menu_accents">Другие символы</string>
     <string name="keyboard_menu_clipboard">Буфер обмена</string>
+    <string name="keyboard_clipboard_back">Назад</string>
     <string name="keyboard_paste_copied">Вставить «%1$s»</string>
     <string name="keyboard_menu_volume">Громкость</string>
     <string name="keyboard_clipboard_empty">Скопированный текст появляется здесь</string>
@@ -116,4 +117,29 @@
     <string name="settings_auto_capitalisation_detail">Начинает предложения с заглавной буквы</string>
     <string name="keyboard_globe">Глобус</string>
     <string name="keyboard_languages">Языки клавиатуры</string>
+    <string name="keyboard_speak">Говорите</string>
+    <string name="keyboard_menu_stats">Статистика</string>
+    <string name="stats_manual">Ручной ввод</string>
+    <string name="stats_manual_line">%1$d слов, %2$d символов</string>
+    <string name="stats_speed">%1$s символов в минуту</string>
+    <string name="stats_speed_approx">примерно %1$s символов в минуту</string>
+    <string name="stats_voice">Голосовой ввод</string>
+    <string name="stats_voice_line">%1$d слов, %2$d символов</string>
+    <string name="stats_dictations">%1$d диктовок, средняя длительность %2$s с</string>
+    <string name="stats_saved">Сэкономлено времени</string>
+    <string name="stats_saved_value">примерно %1$s мин</string>
+    <string name="stats_saved_hours">примерно %1$d ч %2$d мин</string>
+    <string name="stats_zero">0 минут</string>
+    <string name="stats_downloads">Скачиваний текущего релиза: %1$d</string>
+    <string name="stats_downloads_unknown">Скачиваний текущего релиза: …</string>
+    <string name="stats_opens">Открытий клавиатуры: %1$d</string>
+    <string name="stats_note">Оценка примерная. Она сравнивает вашу среднюю скорость набора с временем диктовки.</string>
+    <string name="stats_reset">Сбросить статистику</string>
+    <string name="gigaam_update_title">Модель GigaAM</string>
+    <string name="gigaam_update_question">Для этого телефона рекомендуется %1$s (%2$d МБ). Сейчас выбрана %3$s. Скачать рекомендуемую модель, сделать её активной и удалить остальные модели GigaAM?</string>
+    <string name="gigaam_update_yes">Да</string>
+    <string name="gigaam_update_no">Нет</string>
+    <string name="gigaam_setup_note">Рекомендуется для этого телефона: %1$s (%2$d МБ). Модель можно сменить в настройках.</string>
+    <string name="gigaam_setup_change">Сменить в настройках</string>
+    <string name="gigaam_download_title">Модель GigaAM v4</string>
 </resources>

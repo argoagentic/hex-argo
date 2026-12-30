@@ -16,4 +16,6 @@ internal interface KeyboardSurface {
     fun toolsChanged() {}
     /** The cursor moved in the text or the text was selected: open the left hexagon tools menu. */
     fun showHexMenu() {}
+    /** The person started typing or swiping: close the left hexagon tools menu. */
+    fun closeHexMenu() {}
 }

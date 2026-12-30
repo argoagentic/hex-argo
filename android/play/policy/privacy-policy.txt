@@ -14,6 +14,10 @@ Clipboard history
 
 When Clipboard history is on, Hex ArgoA keeps the texts you copy in the app's no-backup folder so the keyboard can offer them. It skips clips marked sensitive, Hex ArgoA's own copies, copies made in password or no-learning fields, and text longer than 10,000 characters. You can set how many recent texts are kept and turn the feature off in Settings or Labs; turning it off deletes the kept texts.
 
+Statistics
+
+The keyboard menu's Statistics screen keeps counters only on the phone: keyboard openings, typed and dictated characters and words, active typing time, dictation time and the time saved estimate. It never stores text, clipboard content, field names or transcripts. The estimate is approximate and compares your average typing speed with dictation time. Reset statistics in the keyboard menu. The screen also shows the latest release's APK download count from the public GitHub API, cached for one day; that request sends no account or usage data, though GitHub sees your internet address.
+
 Feedback and links
 
 Hex ArgoA does not send feedback or diagnostics automatically. The "Send feedback" row opens the project's GitHub Issues page in your browser; nothing is sent until you submit the form there, and GitHub handles that data under its own privacy policy. Other links to the project open github.com in your browser.

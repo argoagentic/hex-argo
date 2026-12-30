@@ -54,6 +54,7 @@ import com.argoagentic.hex.speech.DictationPlace
 import com.argoagentic.hex.speech.MicCapture
 import com.argoagentic.hex.speech.Signature
 import com.argoagentic.hex.speech.SpeechPhase
+import com.argoagentic.hex.stats.KeyboardStats
 import com.argoagentic.hex.speech.SpeechOptions
 import com.argoagentic.hex.speech.SpeechModel
 import com.argoagentic.hex.speech.SpeechPreferences
@@ -157,7 +158,9 @@ class HexKeyboard : InputMethodService() {
             adaptiveTouch = { if (feedback.adaptiveTouch) AdaptiveTouchStore.get(this) else null },
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
-            learnWord = ::learnWord)
+            learnWord = ::learnWord,
+            manualText = { text -> KeyboardStats.recordManual(applicationContext, text, System.currentTimeMillis()) },
+            manualCount = { chars, words -> KeyboardStats.recordManualCount(applicationContext, chars, words, System.currentTimeMillis()) })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
     internal val emojiSearchIndex by lazy { EmojiSearchIndex(assets, words) }
@@ -514,6 +517,7 @@ class HexKeyboard : InputMethodService() {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         matchNavigationBar()
+        KeyboardStats.keyboardOpened(applicationContext)
         expireClips()
         // A subtype or lab change may have arrived while no view existed: it shows the right one.
         if (voiceOnly()) collapsed = false
@@ -727,7 +731,7 @@ class HexKeyboard : InputMethodService() {
     }
     internal fun toggleSpeech() = when (capture.phase) {
         // A dictation may start while the one before still transcribes; texts go in in order.
-        SpeechPhase.Idle, SpeechPhase.Transcribing -> { beginSpeech(); Unit }
+        SpeechPhase.Idle, SpeechPhase.Transcribing -> { view?.closeMenu(); beginSpeech(); Unit }
         SpeechPhase.Opening, SpeechPhase.Listening -> finishSpeech()
     }
     internal fun finishSpeech() {
@@ -814,7 +818,7 @@ class HexKeyboard : InputMethodService() {
     }
     /** The bar's line for [phase] when there is no note. */
     private fun barText(phase: SpeechPhase) = getString(when (phase) {
-        SpeechPhase.Opening, SpeechPhase.Listening -> R.string.voice_only_listening
+        SpeechPhase.Opening, SpeechPhase.Listening -> R.string.keyboard_speak
         SpeechPhase.Transcribing -> R.string.keyboard_transcribing
         SpeechPhase.Idle -> when {
             bar?.collapsed != true -> R.string.voice_only_hint
@@ -827,7 +831,8 @@ class HexKeyboard : InputMethodService() {
     }
     /** A dictation's text, for the field it was spoken in ([spokenIn]): typed there even with the keyboard hidden, or
      * dropped when that field is gone. */
-    private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int) {
+    private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int, durationMs: Long) {
+        KeyboardStats.recordVoice(applicationContext, text, durationMs)
         if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
         else keep(text, heard, options, field.appOf(spokenIn))
         leaveVoiceOnly()
@@ -976,7 +981,10 @@ class HexKeyboard : InputMethodService() {
     /** Whether Hex types a physical key into the editor itself: a field the model reads words and corrections for, and
      * never under the voice bar, which has no text to type into. */
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
-    override fun onFinishInputView(finishingInput: Boolean) { leaveEditor(finishingInput); super.onFinishInputView(finishingInput) }
+    override fun onFinishInputView(finishingInput: Boolean) {
+        KeyboardStats.flush(applicationContext)
+        leaveEditor(finishingInput); super.onFinishInputView(finishingInput)
+    }
     override fun onFinishInput() {
         field.finished(); fieldPackage = null; fieldId = 0
         leaveEditor(fieldGone = true); inField = false; super.onFinishInput()

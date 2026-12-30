@@ -20,7 +20,12 @@ import kotlin.math.roundToInt
  * closes the menu; a hold keeps the text in view and adds Pin, Delete and Cancel under it. Clear asks first and says
  * that pinned texts stay. The tiles take the system's key colour, as the emoji panel does, whatever the key colours. */
 internal class ClipboardPage(private val context: Context, private val body: LinearLayout,
-                             private val paste: (String) -> Unit, private val redraw: () -> Unit) {
+                             private val paste: (String) -> Unit, private val redraw: () -> Unit,
+                             private val back: () -> Unit = {}) {
+    internal companion object {
+        /** The history shows Back/Cancel only when there is more than one entry. */
+        fun backVisible(count: Int) = count > 1
+    }
     /** The text held for Pin and Delete, and whether Clear is asking. Both reset when the page opens. */
     var holding: String? = null
     var clearing = false
@@ -36,6 +41,11 @@ internal class ClipboardPage(private val context: Context, private val body: Lin
                 gravity = Gravity.CENTER; setPadding(dp(16f), dp(28f), dp(16f), dp(28f))
             }, LinearLayout.LayoutParams(-1, -2))
             return
+        }
+        if (backVisible(items.size)) {
+            val backRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4f), 0, dp(4f), 0) }
+            backRow.addView(action(R.string.keyboard_clipboard_back) { back() })
+            body.addView(backRow, LinearLayout.LayoutParams(-1, -2))
         }
         header(items.count { !it.pinned })
         items.forEach(::tile)

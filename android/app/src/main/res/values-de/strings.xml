@@ -467,4 +467,5 @@
     <string name="quick_hint">Sprich und tippe dann auf „Diktat beenden“</string>
     <string name="quick_copied">Kopiert. Füge es dort ein, wo du getippt hast.</string>
     <string name="quick_close">Schließen</string>
+    <string name="settings_privacy_stats">Die Statistik speichert nur Zahlen und Dauern: Tastaturöffnungen, getippte und diktierte Zeichen und Wörter, aktive Tippzeit, Diktatzeit und die zwischengespeicherte Zahl der Release-Downloads. Sie speichert nie Text, Zwischenablageinhalt oder Feldnamen. Die Statistik lässt sich im Tastaturmenü zurücksetzen. Die GitHub-Abfrage der Downloadzahl sendet keine Daten über dich.</string>
 </resources>

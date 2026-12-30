@@ -140,7 +140,7 @@
     <string name="settings_test_keyboard">Test keyboard…</string>
     <string name="settings_privacy_line">Your voice and words stay on this phone</string>
     <!-- Hex ArgoA Preview has its own copy, with its update check (src/preview/res/values): edit both. -->
-    <string name="settings_privacy_detail">Hex ArgoA turns speech into text on this phone and never uploads your voice or what you type with its keyboard. It keeps no keystrokes or transcripts.</string>
+    <string name="settings_privacy_detail">Hex ArgoA turns speech into text on this phone and never uploads your voice or what you type with its keyboard. It keeps no typed text or transcripts; the Statistics screen stores only counts and durations.</string>
     <string name="settings_privacy_labs">Some labs keep something on this phone, only once you turn them on, and never send it:</string>
     <string name="settings_privacy_lab_fixes">The word pairs you corrected after dictating. Delete what Hex ArgoA learned in Labs removes them.</string>
     <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex ArgoA learned in Labs removes it.</string>
@@ -176,6 +176,11 @@
     <string name="updates_updated">Hex ArgoA updated to %1$s</string>
     <string name="updates_strip_dismiss">Dismiss</string>
     <string name="keyboard_menu_update">Update</string>
+    <string name="keyboard_menu_card">Card</string>
+    <string name="holiday_card_title">Happy New Year!</string>
+    <string name="holiday_card_wish">May the new year be kind to you and your loved ones.</string>
+    <string name="holiday_card_signature" translatable="false">argoagentic.com</string>
+    <string name="holiday_card_close">Close</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_labs">Labs</string>
@@ -535,4 +540,5 @@
     <string name="quick_hint">Speak, then tap Finish dictation</string>
     <string name="quick_copied">Copied. Paste it where you were typing.</string>
     <string name="quick_close">Close</string>
+    <string name="settings_privacy_stats">Statistics stores only counts and durations: keyboard openings, typed and dictated characters and words, typing active time, dictation time and the cached release download count. It never stores text, clipboard content or field names. Reset statistics in the keyboard menu. The GitHub download count request carries no data about you.</string>
 </resources>

@@ -167,6 +167,11 @@
     <string name="updates_updated">Hex ArgoA обновлён до %1$s</string>
     <string name="updates_strip_dismiss">Скрыть</string>
     <string name="keyboard_menu_update">Обновление</string>
+    <string name="keyboard_menu_card">Открытка</string>
+    <string name="holiday_card_title">С Новым годом!</string>
+    <string name="holiday_card_wish">Пусть новый год будет добрым к вам и вашим близким.</string>
+    <string name="holiday_card_signature" translatable="false">argoagentic.com</string>
+    <string name="holiday_card_close">Закрыть</string>
     <string name="settings_privacy_policy">Политика конфиденциальности</string>
     <string name="settings_licences">Лицензии открытого ПО</string>
     <string name="settings_labs">Лаборатория</string>
@@ -527,4 +532,5 @@
     <string name="quick_hint">Говорите, затем нажмите «Завершить диктовку»</string>
     <string name="quick_copied">Скопировано. Вставьте туда, где печатали.</string>
     <string name="quick_close">Закрыть</string>
+    <string name="settings_privacy_stats">Статистика хранит только числа и длительности: открытия клавиатуры, введённые и надиктованные символы и слова, время активного набора, время диктовки и кэшированное число скачиваний релиза. Она не хранит текст, содержимое буфера и имена полей. Сбросить статистику можно в меню клавиатуры. Запрос числа скачиваний к GitHub не передаёт данных о вас.</string>
 </resources>

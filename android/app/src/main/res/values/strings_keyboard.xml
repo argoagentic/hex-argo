@@ -116,6 +116,7 @@
     <string name="keyboard_menu_feedback">Typing feedback</string>
     <string name="keyboard_menu_accents">More characters</string>
     <string name="keyboard_menu_clipboard">Clipboard</string>
+    <string name="keyboard_clipboard_back">Back</string>
     <string name="keyboard_donuts" translatable="false">Donuts</string>
     <string name="keyboard_paste_copied">Paste “%1$s”</string>
     <string name="keyboard_menu_volume">Volume</string>
@@ -149,4 +150,29 @@
     <string name="settings_auto_capitalisation_detail">Capitalises the start of sentences</string>
     <string name="keyboard_globe">Globe</string>
     <string name="keyboard_languages">Keyboard languages</string>
+    <string name="keyboard_speak">Speak</string>
+    <string name="keyboard_menu_stats">Statistics</string>
+    <string name="stats_manual">Manual typing</string>
+    <string name="stats_manual_line">%1$d words, %2$d characters</string>
+    <string name="stats_speed">%1$s characters per minute</string>
+    <string name="stats_speed_approx">about %1$s characters per minute</string>
+    <string name="stats_voice">Voice typing</string>
+    <string name="stats_voice_line">%1$d words, %2$d characters</string>
+    <string name="stats_dictations">%1$d dictations, average %2$s s</string>
+    <string name="stats_saved">Time saved</string>
+    <string name="stats_saved_value">about %1$s min</string>
+    <string name="stats_saved_hours">about %1$d h %2$d min</string>
+    <string name="stats_zero">0 min</string>
+    <string name="stats_downloads">Current release downloads: %1$d</string>
+    <string name="stats_downloads_unknown">Current release downloads: ...</string>
+    <string name="stats_opens">Keyboard openings: %1$d</string>
+    <string name="stats_note">The estimate is approximate. It compares your average typing speed with the dictation time.</string>
+    <string name="stats_reset">Reset statistics</string>
+    <string name="gigaam_update_title">GigaAM model</string>
+    <string name="gigaam_update_question">This phone recommends %1$s (%2$d MB). Your current model is %3$s. Download the recommended model, activate it and remove the other GigaAM models?</string>
+    <string name="gigaam_update_yes">Yes</string>
+    <string name="gigaam_update_no">No</string>
+    <string name="gigaam_setup_note">Recommended for this phone: %1$s (%2$d MB). You can change it in Settings.</string>
+    <string name="gigaam_setup_change">Change in Settings</string>
+    <string name="gigaam_download_title">GigaAM v4 model</string>
 </resources>

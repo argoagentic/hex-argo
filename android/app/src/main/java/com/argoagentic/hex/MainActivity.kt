@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private val imm by lazy { getSystemService(InputMethodManager::class.java) }
     private var setup by mutableStateOf(Setup())
     private var page by mutableIntStateOf(0)
+    private var gigaPrompt by mutableStateOf<GigaamUpgrade?>(null)
     private val speech by lazy { SpeechPreferences(this) }
     private val typing by lazy { TypingPreferences(this) }
     private var phase by mutableStateOf(SpeechPhase.Idle)
@@ -95,7 +96,7 @@ class MainActivity : ComponentActivity() {
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Home,
             // Home's Dictate bar too: onStop cancels, so the screen mustn't sleep mid-dictation.
             update = { next, reason -> phase = next; notice = speechNote(reason); window.keepAwake(next) },
-            meter = {}, insert = { text, _, _, _ -> transcript = text })
+            meter = {}, insert = { text, _, _, _, _ -> transcript = text })
         // Setup is page 1 and its try page 2 (page 0, the welcome before them, is now part of page 1); Home is 3.
         page = prefs.getInt("page", 1).coerceIn(1, 3)
         // The keyboard's Settings tool opens Hex on its Keyboard page for the launch that carried the extra.
@@ -116,11 +117,14 @@ class MainActivity : ComponentActivity() {
         ModelStore.small.refresh(this)
         ModelStore.english.refresh(this)
         GigaamModel.entries.forEach { it.model.refresh(this) }
+        gigaPrompt = GigaamSetup.opened(this, speech)
         setContent {
             HexTheme {
                 BackHandler(page == 2) { go(1) }
                 BackHandler(page == 1 && setup.ready) { go(3) }
                 val model = ModelStore.small.state.collectAsState().value
+                val gigaam = speech.gigaamModel
+                val gigaamState = gigaam.model.state.collectAsState().value
                 if (page == 3) HexSettings(setup, speech, typing, model, ::modelRowAction,
                     phase, transcript, notice, ::dictate, { capture.cancel(sound = true) }, { transcript = "" }, { go(it) },
                     { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
@@ -128,7 +132,23 @@ class MainActivity : ComponentActivity() {
                 else SetupScreen(page, setup, ::go, ::askForMic,
                     enable = { enabling = true; startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                     choose = { imm.showInputMethodPicker() }, model = model, download = ::downloadModel, rowAction = ::modelRowAction,
-                    language = remember(LocalConfiguration.current) { speech.phoneLanguage })
+                    language = remember(LocalConfiguration.current) { speech.phoneLanguage },
+                    gigaam = gigaam, gigaamState = gigaamState, gigaamAction = { gigaamAction(gigaam) })
+                gigaPrompt?.let { upgrade ->
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text(stringResource(R.string.gigaam_update_title)) },
+                        text = { Text(stringResource(R.string.gigaam_update_question,
+                            stringResource(upgrade.recommended.label), upgrade.recommended.model.megabytes,
+                            stringResource(upgrade.selected.label))) },
+                        confirmButton = { TextButton(onClick = {
+                            GigaamSetup.accept(this@MainActivity, speech, upgrade); gigaPrompt = null
+                        }) { Text(stringResource(R.string.gigaam_update_yes)) } },
+                        dismissButton = { TextButton(onClick = {
+                            GigaamSetup.decline(this@MainActivity, upgrade); gigaPrompt = null
+                        }) { Text(stringResource(R.string.gigaam_update_no)) } }
+                    )
+                }
             }
         }
     }
@@ -148,6 +168,11 @@ class MainActivity : ComponentActivity() {
     private fun modelRowAction() {
         if (ModelStore.small.state.value == ModelStore.State.WaitingForWifi) ModelStore.small.useMobileData(this)
         else ModelStore.small.download(this)
+    }
+    /** The GigaAM row's action: Download or Try again, or, while it waits for Wi-Fi, the download on mobile data. */
+    private fun gigaamAction(model: GigaamModel) {
+        if (model.model.state.value == ModelStore.State.WaitingForWifi) model.model.useMobileData(this)
+        else model.model.download(this)
     }
     private fun go(target: Int) {
         val next = target.coerceIn(1, 3)
@@ -206,7 +231,7 @@ internal fun HexTheme(content: @Composable () -> Unit) {
 @Composable
 private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> Unit, enable: () -> Unit, choose: () -> Unit,
                         model: ModelStore.State, download: () -> Unit, rowAction: () -> Unit,
-                        language: PhoneLanguage) {
+                        language: PhoneLanguage, gigaam: GigaamModel, gigaamState: ModelStore.State, gigaamAction: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var text by remember(page) { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -249,6 +274,8 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             }), setup.chosen)
                             HorizontalDivider(color = colors.outline)
                             ModelRow(model, rowAction)
+                            HorizontalDivider(color = colors.outline)
+                            GigaamRow(gigaam, gigaamState, gigaamAction)
                             HorizontalDivider(color = colors.outline)
                             SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
                         }
@@ -392,11 +419,40 @@ private fun SetupRow(title: String, note: String, ready: Boolean) {
     is ModelStore.State.Loading -> stringResource(R.string.model_loading, state.percent)
     ModelStore.State.WaitingForWifi -> stringResource(R.string.model_waiting_wifi)
 }
+@Composable internal fun gigaamModelStatus(state: ModelStore.State, size: Int) = when (state) {
+    ModelStore.State.Ready -> stringResource(R.string.model_ready)
+    ModelStore.State.Available -> stringResource(R.string.gigaam_v4_not_downloaded)
+    ModelStore.State.WaitingForWifi -> stringResource(R.string.fast_english_waiting_wifi, size)
+    is ModelStore.State.Loading -> stringResource(R.string.fast_english_loading, size, state.percent)
+    is ModelStore.State.Retry -> stringResource(when (state.problem) {
+        ModelStore.Problem.Connection -> R.string.fast_english_no_connection
+        ModelStore.Problem.Space -> R.string.fast_english_no_space
+        ModelStore.Problem.Server -> R.string.fast_english_stopped
+    })
+}
 internal fun modelAction(state: ModelStore.State) = when (state) {
     ModelStore.State.Available -> R.string.model_download
     is ModelStore.State.Retry -> R.string.model_try_again
     ModelStore.State.WaitingForWifi -> R.string.model_use_mobile_data
     else -> null
+}
+
+@Composable private fun GigaamRow(model: GigaamModel, state: ModelStore.State, action: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 54.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.gigaam_download_title), fontWeight = FontWeight.Medium)
+                Text("${stringResource(model.label)} \u00b7 ${gigaamModelStatus(state, model.model.megabytes)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            modelAction(state)?.let { TextButton(onClick = action) { Text(stringResource(it)) } }
+        }
+        if (state is ModelStore.State.Loading) LinearProgressIndicator(progress = { state.percent / 100f },
+            modifier = Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outline)
+        Text(stringResource(R.string.gigaam_setup_note, stringResource(model.label), model.model.megabytes),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 4.dp))
+    }
 }
 
 @Composable private fun ModelRow(state: ModelStore.State, download: () -> Unit) {

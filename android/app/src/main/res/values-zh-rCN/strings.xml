@@ -450,4 +450,5 @@
     <string name="quick_hint">请说话，然后点按“完成听写”</string>
     <string name="quick_copied">已复制。请粘贴到你刚才输入的位置。</string>
     <string name="quick_close">关闭</string>
+    <string name="settings_privacy_stats">统计仅存储计数和时长：键盘打开次数、手动输入和语音输入的字符与词数、有效输入时间、听写时长以及缓存的版本下载次数。它绝不存储文本、剪贴板内容或字段名称。可在键盘菜单中重置统计。GitHub 下载次数请求不包含任何关于您的数据。</string>
 </resources>

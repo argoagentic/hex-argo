@@ -23,4 +23,11 @@ class HolidayDecorTest {
         assertFalse(HolidayDecor.shouldSnow(day, "2026-12-28"))
         assertFalse(HolidayDecor.shouldSnow(LocalDate.of(2026, 12, 24), null))
     }
+
+    @Test fun cardShowsOnlyInSeasonAndNeverInPasswordFields() {
+        assertTrue(HolidayDecor.showCard(LocalDate.of(2026, 12, 25), secure = false))
+        assertTrue(HolidayDecor.showCard(LocalDate.of(2027, 1, 8), secure = false))
+        assertFalse(HolidayDecor.showCard(LocalDate.of(2026, 12, 25), secure = true))
+        assertFalse(HolidayDecor.showCard(LocalDate.of(2026, 12, 24), secure = false))
+    }
 }

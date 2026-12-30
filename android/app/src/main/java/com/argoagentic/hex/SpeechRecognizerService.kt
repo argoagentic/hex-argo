@@ -77,7 +77,7 @@ class HexRecognitionService : RecognitionService() {
         super.onCreate()
         capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Recognizer,
             update = ::status, meter = { rms -> tell { it.rmsChanged(SpeechRecognizerLab.rmsDb(rms)) } },
-            insert = { text, _, _, _ -> answer(text) }, speaking = { tell { it.beginningOfSpeech() } })
+            insert = { text, _, _, _, _ -> answer(text) }, speaking = { tell { it.beginningOfSpeech() } })
     }
 
     override fun onStartListening(intent: Intent?, callback: Callback) {
