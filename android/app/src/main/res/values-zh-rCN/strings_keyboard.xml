@@ -144,4 +144,7 @@
     <string name="gigaam_setup_note">此手机推荐：%1$s（%2$d MB）。可在设置中更改。</string>
     <string name="gigaam_setup_change">在设置中更改</string>
     <string name="gigaam_download_title">GigaAM v4 模型</string>
+    <string name="keyboard_menu_message">消息</string>
+    <string name="messages_empty">没有消息</string>
+    <string name="messages_open">打开链接</string>
 </resources>

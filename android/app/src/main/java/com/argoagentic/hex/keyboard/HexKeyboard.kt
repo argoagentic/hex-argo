@@ -55,6 +55,9 @@ import com.argoagentic.hex.speech.MicCapture
 import com.argoagentic.hex.speech.Signature
 import com.argoagentic.hex.speech.SpeechPhase
 import com.argoagentic.hex.stats.KeyboardStats
+import com.argoagentic.hex.stats.MonthlyWords
+import com.argoagentic.hex.updates.FeedMessage
+import com.argoagentic.hex.updates.Messages
 import com.argoagentic.hex.speech.SpeechOptions
 import com.argoagentic.hex.speech.SpeechModel
 import com.argoagentic.hex.speech.SpeechPreferences
@@ -148,6 +151,7 @@ class HexKeyboard : InputMethodService() {
             words.execute { added.clear() }
         }
     }
+    private var wordStatsAllowed = false
     internal val engine by lazy {
         KeyboardEngine(InputConnectionTarget(this), feedback, { layoutLanguage }, { typingLanguage },
             { SpatialDecoder(TypingModel.sharedAsset(assets, it)) },
@@ -159,8 +163,22 @@ class HexKeyboard : InputMethodService() {
             fastTaps = { if (feedback.fastTaps) FastTaps(feedback.fastTapsGain) { feedback.fastTapsGain = it } else null },
             swipeUnavailable = ::swipeUnavailable,
             learnWord = ::learnWord,
-            manualText = { text -> KeyboardStats.recordManual(applicationContext, text, System.currentTimeMillis()) },
-            manualCount = { chars, words -> KeyboardStats.recordManualCount(applicationContext, chars, words, System.currentTimeMillis()) })
+            manualText = { text ->
+                KeyboardStats.recordManual(applicationContext, text, System.currentTimeMillis())
+                if (wordStatsAllowed) MonthlyWords.recordTyping(applicationContext, text)
+            },
+            manualCount = { chars, words -> KeyboardStats.recordManualCount(applicationContext, chars, words, System.currentTimeMillis()) },
+            wordPhrase = { text -> if (wordStatsAllowed) MonthlyWords.recordPhrase(applicationContext, text) },
+            frequentWord = { word -> MonthlyWords.isFrequent(applicationContext, word) },
+            highlightWord = { word ->
+                android.text.SpannableString(word).apply {
+                    setSpan(android.text.style.ForegroundColorSpan(getColor(R.color.frequent_word)), 0, word.length,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(android.text.style.BackgroundColorSpan(getColor(R.color.frequent_background)), 0, word.length,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            },
+            contextPredictions = { before -> MonthlyWords.contextNext(applicationContext, before) })
     }
     /** Labs › Keyboard › Emoji search's index, read the first time a search opens. */
     internal val emojiSearchIndex by lazy { EmojiSearchIndex(assets, words) }
@@ -512,6 +530,7 @@ class HexKeyboard : InputMethodService() {
         field.started(attribute.packageName, sameField = sameEditor)
         if (!sameEditor) capture.leave()
         engine.startInput(attribute, keepState = sameEditor)
+        wordStatsAllowed = !engine.secure && engine.learnsTyping
         inField = true
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -549,6 +568,9 @@ class HexKeyboard : InputMethodService() {
         // The update line in the strip; never in a password field.
         Updates.keyboardShown(this, engine.secure, { view?.notice(it) }, { view?.openMenu() })
         if (BuildConfig.DIAGNOSTICS) Diagnostics.keyboardShown(this, info.packageName, engine.secure) { view?.notice(it) }
+        // First and every 10th keyboard launch of the day shows the release message in the strip.
+        dismissStripMessage()
+        Messages.onKeyboardOpened(this, engine.secure)?.let(::showStripMessage)
         viewing = true
         watchClipboard()
         offerKept()
@@ -729,6 +751,33 @@ class HexKeyboard : InputMethodService() {
         nextEnglish = null
         return true
     }
+    private var messageNotice: StripNotice? = null
+
+    /** A scheduled message from message.json in the strip; tapped opens its counted link. */
+    private fun showStripMessage(message: FeedMessage) {
+        val notice = StripNotice(message.text, getString(R.string.keyboard_note_dismiss),
+            tap = { dismissStripMessage(); openMessageUrl(message.url) },
+            dismiss = { dismissStripMessage() })
+        messageNotice = notice
+        view?.notice(notice)
+    }
+
+    /** Typing or opening a menu removes the strip message at once. */
+    internal fun dismissStripMessage() {
+        val notice = messageNotice ?: return
+        messageNotice = null
+        if (view?.shownNotice === notice) view?.notice(null)
+    }
+
+    /** Opens a message's HTTPS link in the browser; the Cloudflare Worker counts the redirect. */
+    internal fun openMessageUrl(url: String) {
+        if (!url.startsWith("https://")) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {}
+    }
+
     internal fun toggleSpeech() = when (capture.phase) {
         // A dictation may start while the one before still transcribes; texts go in in order.
         SpeechPhase.Idle, SpeechPhase.Transcribing -> { view?.closeMenu(); beginSpeech(); Unit }
@@ -833,6 +882,7 @@ class HexKeyboard : InputMethodService() {
      * dropped when that field is gone. */
     private fun commitSpeech(text: String, heard: String, options: SpeechOptions, spokenIn: Int, durationMs: Long) {
         KeyboardStats.recordVoice(applicationContext, text, durationMs)
+        if (!engine.secure && engine.learnsTyping) MonthlyWords.recordPhrase(applicationContext, text)
         if (field.takes(spokenIn, currentInputConnection != null, engine.secure)) insertSpoken(text, heard, options)
         else keep(text, heard, options, field.appOf(spokenIn))
         leaveVoiceOnly()
@@ -983,6 +1033,7 @@ class HexKeyboard : InputMethodService() {
     private fun typesHardwareKeys() = bar == null && engine.hardwareTyping
     override fun onFinishInputView(finishingInput: Boolean) {
         KeyboardStats.flush(applicationContext)
+        MonthlyWords.flush(applicationContext)
         leaveEditor(finishingInput); super.onFinishInputView(finishingInput)
     }
     override fun onFinishInput() {

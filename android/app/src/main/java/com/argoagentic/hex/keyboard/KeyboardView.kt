@@ -75,7 +75,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     override fun undoDictation(shown: Boolean) = strip.undo(shown)
     override fun toolsChanged() = strip.update()
     override fun showHexMenu() = strip.openDrawer()
-    override fun closeHexMenu() = strip.closeDrawer()
+    override fun closeHexMenu() { strip.closeDrawer(); ime.dismissStripMessage() }
     fun notice(notice: StripNotice?) = strip.notice(notice)
     /** The strip's notice showing now, if any. */
     val shownNotice get() = strip.shownNotice
@@ -87,6 +87,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
      * replaces its toolbar too); ABC brings both back. Never in the strip without keys, which has no page for it. */
     fun openEmoji() {
         if (compact || strip.recording) return
+        ime.dismissStripMessage()
         closeMenu(); closeTextFix(); ime.engine.clearForDictation()
         strip.visibility = GONE; keys.openEmoji(strip.stripHeight)
     }
@@ -105,6 +106,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     }
     fun openMenu() {
         if (compact || strip.recording) return
+        ime.dismissStripMessage()
         closeEmoji(); closeTextFix()
         resizeMenu()
         keys.visibility = GONE; menu.visibility = VISIBLE
@@ -120,6 +122,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     /** The strip's Clipboard tool: with one kept text it goes in at once, otherwise the menu's Clipboard page opens. */
     fun openClipboard() {
         if (ime.engine.secure) return
+        ime.dismissStripMessage()
         val items = ClipboardHistory.items(context)
         if (items.size == 1) {
             ime.pasteCopied(items[0].text)
@@ -133,6 +136,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     val textFixOpen get() = fix.visibility == VISIBLE
     fun openTextFix() {
         if (compact || strip.recording) return
+        ime.dismissStripMessage()
         closeMenu(configure = false); closeEmoji()
         val params = fix.layoutParams ?: return
         if (params.height != keys.menuHeight) { params.height = keys.menuHeight; fix.layoutParams = params }

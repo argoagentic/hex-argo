@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS clicks (
+  id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, day)
+);

@@ -124,7 +124,7 @@
     <string name="settings_test_keyboard">测试键盘…</string>
     <string name="settings_privacy_line">你的声音和文字都保留在这台手机上</string>
     <!-- Hex ArgoA Preview has its own copy, with its update check (src/preview/res/values-zh-rCN): edit both. -->
-    <string name="settings_privacy_detail">Hex ArgoA 在这台手机上将语音转换为文字，绝不上传你的声音或用它的键盘输入的内容，也不保存任何按键记录或转录内容。</string>
+    <string name="settings_privacy_detail">Hex ArgoA 在此手机上把语音转为文本，绝不上传您的语音或键盘输入。计数器和最多 30 天的词与词对保留在手机上，用于排列建议和选择消息；不保存字段名称、剪贴板内容或转写记录。</string>
     <string name="settings_privacy_labs">部分实验功能只有在你开启后，才会在这台手机上保存内容，并且绝不发送：</string>
     <string name="settings_privacy_lab_fixes">你听写后改正的词对。在实验室中点按“删除 Hex ArgoA 学到的内容”即可删除。</string>
     <string name="settings_privacy_lab_touch">你点击每个按键的平均位置。在实验室中点按“删除 Hex ArgoA 学到的内容”即可删除。</string>
@@ -450,5 +450,6 @@
     <string name="quick_hint">请说话，然后点按“完成听写”</string>
     <string name="quick_copied">已复制。请粘贴到你刚才输入的位置。</string>
     <string name="quick_close">关闭</string>
-    <string name="settings_privacy_stats">统计仅存储计数和时长：键盘打开次数、手动输入和语音输入的字符与词数、有效输入时间、听写时长以及缓存的版本下载次数。它绝不存储文本、剪贴板内容或字段名称。可在键盘菜单中重置统计。GitHub 下载次数请求不包含任何关于您的数据。</string>
+    <string name="settings_privacy_stats">统计保存计数和时长：键盘打开次数、手动和语音输入的字符与词数、有效输入时间、听写时长以及缓存的版本下载次数。可在键盘菜单中重置统计。GitHub 下载次数请求不包含任何关于您的数据。</string>
+    <string name="settings_privacy_words">Hex ArgoA 保留最近 30 天在此手机上输入或听写的词和词对，用于排列建议、突出显示高频词并选择上下文消息。密码字段和禁止学习的字段不包括在内。重置统计会删除它们。</string>
 </resources>

@@ -145,4 +145,7 @@
     <string name="gigaam_setup_note">Bu telefon için önerilen: %1$s (%2$d MB). Ayarlardan değiştirilebilir.</string>
     <string name="gigaam_setup_change">Ayarlardan değiştir</string>
     <string name="gigaam_download_title">GigaAM v4 modeli</string>
+    <string name="keyboard_menu_message">Mesaj</string>
+    <string name="messages_empty">Mesaj yok</string>
+    <string name="messages_open">Bağlantıyı aç</string>
 </resources>

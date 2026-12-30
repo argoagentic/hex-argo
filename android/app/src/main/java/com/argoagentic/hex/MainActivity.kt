@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import com.argoagentic.hex.keyboard.speechNote
 import com.argoagentic.hex.speech.*
 import com.argoagentic.hex.typing.TypingPreferences
+import com.argoagentic.hex.updates.Messages
 import com.argoagentic.hex.updates.Updates
 
 internal data class Setup(val mic: Boolean = false, val enabled: Boolean = false, val chosen: Boolean = false,
@@ -197,7 +198,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onResume() {
-        super.onResume(); refresh(); Updates.appOpened(this)
+        super.onResume(); refresh(); Updates.appOpened(this); Messages.ensure(this)
         // Labs › Pick the English model for this phone acts here, on a Hex screen, never from the keyboard.
         ModelChoiceStore(this).opened()
     }

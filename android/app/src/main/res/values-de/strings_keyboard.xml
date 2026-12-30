@@ -144,4 +144,7 @@
     <string name="gigaam_setup_note">Empfohlen für dieses Telefon: %1$s (%2$d MB). In den Einstellungen änderbar.</string>
     <string name="gigaam_setup_change">In Einstellungen ändern</string>
     <string name="gigaam_download_title">GigaAM v4 Modell</string>
+    <string name="keyboard_menu_message">Nachricht</string>
+    <string name="messages_empty">Keine Nachrichten</string>
+    <string name="messages_open">Link öffnen</string>
 </resources>

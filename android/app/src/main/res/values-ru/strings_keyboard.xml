@@ -142,4 +142,7 @@
     <string name="gigaam_setup_note">Рекомендуется для этого телефона: %1$s (%2$d МБ). Модель можно сменить в настройках.</string>
     <string name="gigaam_setup_change">Сменить в настройках</string>
     <string name="gigaam_download_title">Модель GigaAM v4</string>
+    <string name="keyboard_menu_message">Сообщение</string>
+    <string name="messages_empty">Нет сообщений</string>
+    <string name="messages_open">Открыть ссылку</string>
 </resources>

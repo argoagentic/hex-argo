@@ -17,7 +17,9 @@ import com.argoagentic.hex.speech.DictationLanguage
 import com.argoagentic.hex.speech.SpokenCleanup
 import com.argoagentic.hex.speech.Style
 import com.argoagentic.hex.stats.KeyboardStats
+import com.argoagentic.hex.stats.MonthlyWords
 import com.argoagentic.hex.updates.DownloadCount
+import com.argoagentic.hex.updates.Messages
 import com.argoagentic.hex.updates.Updates
 import com.argoagentic.hex.useInter
 import java.util.Locale
@@ -30,7 +32,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         Home(R.string.keyboard_menu), Style(R.string.keyboard_menu_style), Language(R.string.keyboard_menu_language),
         NextDictation(R.string.keyboard_menu_next_dictation), Feedback(R.string.keyboard_menu_feedback),
         Accents(R.string.keyboard_menu_accents), Clipboard(R.string.keyboard_menu_clipboard),
-        Update(R.string.keyboard_menu_update), Card(R.string.keyboard_menu_card), Stats(R.string.keyboard_menu_stats),
+        Update(R.string.keyboard_menu_update), Message(R.string.keyboard_menu_message), Stats(R.string.keyboard_menu_stats),
     }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var page = Page.Home
@@ -82,8 +84,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Home -> {
                 updateHomeRow()
                 row(s(R.string.keyboard_menu_stats), s(R.string.keyboard_menu_arrow)) { show(Page.Stats) }
-                if (HolidayDecor.showCard(secure = ime.engine.secure))
-                    row(s(R.string.keyboard_menu_card), s(R.string.keyboard_menu_arrow)) { show(Page.Card) }
+                row(s(R.string.keyboard_menu_message), s(R.string.keyboard_menu_arrow)) { show(Page.Message) }
                 // Labs › Keyboard › Clipboard history; never in a password field.
                 if (ime.feedback.clipboardHistory && !ime.engine.secure)
                     row(s(R.string.keyboard_menu_clipboard), s(R.string.keyboard_menu_arrow)) { clipboardPage(direct = false) }
@@ -142,7 +143,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             Page.Accents -> Unit
             Page.Clipboard -> clipboard.fill()
             Page.Update -> updatePage()
-            Page.Card -> holidayCard()
+            Page.Message -> messagePage()
             Page.Stats -> statsPage()
         }
     }
@@ -170,46 +171,17 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
         val downloads = DownloadCount.state.value
         plainRow(if (downloads != null) s(R.string.stats_downloads, downloads) else s(R.string.stats_downloads_unknown))
         plainRow(s(R.string.stats_note))
-        row(s(R.string.stats_reset), "") { KeyboardStats.reset(context); show(Page.Stats) }
+        row(s(R.string.stats_reset), "") { KeyboardStats.reset(context); MonthlyWords.reset(context); show(Page.Stats) }
     }
 
-    private fun holidayCard() {
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(context.getColor(R.color.holiday_card_bg)) }
+    /** The `...` menu's Сообщение page: the current release message with its counted link. */
+    private fun messagePage() {
+        val message = Messages.menuMessage(context)
+        if (message == null) {
+            plainRow(s(R.string.messages_empty))
+            return
         }
-        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(ImageView(context).apply { setImageResource(R.drawable.ic_holiday_tree) }, LinearLayout.LayoutParams(dp(78), dp(78)))
-        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
-        texts.addView(TextView(context).apply {
-            text = s(R.string.holiday_card_title); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f); useInter(700)
-            includeFontPadding = false; setTextColor(context.getColor(R.color.holiday_card_ink)); maxLines = 2
-        })
-        texts.addView(TextView(context).apply {
-            text = s(R.string.holiday_card_wish); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); useInter(450)
-            includeFontPadding = false; setTextColor(context.getColor(R.color.holiday_card_body)); maxLines = 4
-            setPadding(0, dp(4), 0, 0)
-        })
-        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(top, LinearLayout.LayoutParams(-1, -2))
-        card.addView(View(context).apply { setBackgroundColor(context.getColor(R.color.garland_gold)) },
-            LinearLayout.LayoutParams(-1, maxOf(1, dp(1))).apply { topMargin = dp(10); bottomMargin = dp(8) })
-        card.addView(TextView(context).apply {
-            text = s(R.string.holiday_card_signature); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); useInter(600)
-            includeFontPadding = false; setTextColor(context.getColor(R.color.garland_gold)); maxLines = 1
-        })
-        card.addView(TextView(context).apply {
-            text = s(R.string.holiday_card_close); gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); useInter(600); includeFontPadding = false
-            setTextColor(context.getColor(R.color.holiday_card_bg)); minHeight = dp(46); isFocusable = true
-            contentDescription = s(R.string.holiday_card_close)
-            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(context.getColor(R.color.garland_gold)) }
-            setOnClickListener { home() }
-        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
-        body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            setMargins(dp(12), dp(10), dp(12), dp(10))
-        })
+        row(message.text, s(R.string.messages_open)) { close(); ime.openMessageUrl(message.url) }
     }
 
     private fun updateHomeRow() {

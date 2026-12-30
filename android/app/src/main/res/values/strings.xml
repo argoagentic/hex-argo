@@ -140,7 +140,7 @@
     <string name="settings_test_keyboard">Test keyboard…</string>
     <string name="settings_privacy_line">Your voice and words stay on this phone</string>
     <!-- Hex ArgoA Preview has its own copy, with its update check (src/preview/res/values): edit both. -->
-    <string name="settings_privacy_detail">Hex ArgoA turns speech into text on this phone and never uploads your voice or what you type with its keyboard. It keeps no typed text or transcripts; the Statistics screen stores only counts and durations.</string>
+    <string name="settings_privacy_detail">Hex ArgoA turns speech into text on this phone and never uploads your voice or what you type with its keyboard. It keeps counters and, for up to 30 days, words and word pairs on the phone to rank suggestions and pick messages; no field names, clipboard content or transcripts are kept.</string>
     <string name="settings_privacy_labs">Some labs keep something on this phone, only once you turn them on, and never send it:</string>
     <string name="settings_privacy_lab_fixes">The word pairs you corrected after dictating. Delete what Hex ArgoA learned in Labs removes them.</string>
     <string name="settings_privacy_lab_touch">An average of where you tap each key. Delete what Hex ArgoA learned in Labs removes it.</string>
@@ -540,5 +540,6 @@
     <string name="quick_hint">Speak, then tap Finish dictation</string>
     <string name="quick_copied">Copied. Paste it where you were typing.</string>
     <string name="quick_close">Close</string>
-    <string name="settings_privacy_stats">Statistics stores only counts and durations: keyboard openings, typed and dictated characters and words, typing active time, dictation time and the cached release download count. It never stores text, clipboard content or field names. Reset statistics in the keyboard menu. The GitHub download count request carries no data about you.</string>
+    <string name="settings_privacy_stats">Statistics stores counters and durations: keyboard openings, typed and dictated characters and words, typing active time, dictation time and the cached release download count. Reset statistics in the keyboard menu. The GitHub download count request carries no data about you.</string>
+    <string name="settings_privacy_words">For the last 30 days Hex ArgoA keeps the words and word pairs you typed or dictated on this phone, to rank suggestions, highlight frequent words and choose contextual messages. Password fields and no-learning fields are excluded. Reset statistics deletes them.</string>
 </resources>

@@ -132,7 +132,7 @@
     <string name="settings_haptics_detail">Ein leichtes Tippen, wenn du die Tasten von Hex ArgoA drückst</string>
     <string name="settings_test_keyboard">Tastatur testen…</string>
     <string name="settings_privacy_line">Deine Stimme und deine Worte bleiben auf diesem Telefon</string>
-    <string name="settings_privacy_detail">Hex ArgoA wandelt Sprache auf diesem Telefon in Text um und lädt nie deine Stimme hoch oder das, was du mit seiner Tastatur tippst. Es speichert keine Tastenanschläge und keine Transkripte.</string>
+    <string name="settings_privacy_detail">Hex ArgoA wandelt Sprache auf diesem Telefon in Text um und lädt weder deine Stimme noch deine Tastatureingaben hoch. Zähler und bis zu 30 Tage Wörter und Wortpaare bleiben auf dem Telefon, um Vorschläge zu sortieren und Nachrichten zu wählen; Feldnamen, Zwischenablage und Transkripte werden nicht gespeichert.</string>
     <string name="settings_privacy_labs">Manche Labs speichern etwas auf diesem Telefon, erst wenn du sie einschaltest, und senden es nie:</string>
     <string name="settings_privacy_lab_fixes">Die Wortpaare, die du nach dem Diktieren korrigiert hast. „Löschen, was Hex ArgoA gelernt hat“ in Labs entfernt sie.</string>
     <string name="settings_privacy_lab_touch">Ein Durchschnitt davon, wo du jede Taste antippst. „Löschen, was Hex ArgoA gelernt hat“ in Labs entfernt ihn.</string>
@@ -467,5 +467,6 @@
     <string name="quick_hint">Sprich und tippe dann auf „Diktat beenden“</string>
     <string name="quick_copied">Kopiert. Füge es dort ein, wo du getippt hast.</string>
     <string name="quick_close">Schließen</string>
-    <string name="settings_privacy_stats">Die Statistik speichert nur Zahlen und Dauern: Tastaturöffnungen, getippte und diktierte Zeichen und Wörter, aktive Tippzeit, Diktatzeit und die zwischengespeicherte Zahl der Release-Downloads. Sie speichert nie Text, Zwischenablageinhalt oder Feldnamen. Die Statistik lässt sich im Tastaturmenü zurücksetzen. Die GitHub-Abfrage der Downloadzahl sendet keine Daten über dich.</string>
+    <string name="settings_privacy_stats">Die Statistik speichert Zahlen und Dauern: Tastaturöffnungen, getippte und diktierte Zeichen und Wörter, aktive Tippzeit, Diktatzeit und die zwischengespeicherte Zahl der Release-Downloads. Die Statistik lässt sich im Tastaturmenü zurücksetzen. Die GitHub-Abfrage der Downloadzahl sendet keine Daten über dich.</string>
+    <string name="settings_privacy_words">Für die letzten 30 Tage speichert Hex ArgoA getippte und diktierte Wörter und Wortpaare auf dem Telefon, um Vorschläge zu sortieren, häufige Wörter zu markieren und kontextuelle Nachrichten zu wählen. Passwortfelder und Felder ohne Lernen sind ausgeschlossen. Statistik zurücksetzen löscht sie.</string>
 </resources>

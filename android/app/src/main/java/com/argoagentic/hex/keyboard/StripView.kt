@@ -27,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.argoagentic.hex.R
+import com.argoagentic.hex.stats.MonthlyWords
 import com.argoagentic.hex.speech.SpeechPhase
 import com.argoagentic.hex.typing.Suggestion
 import com.argoagentic.hex.useInter
@@ -305,11 +306,12 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         scope.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         speakText.apply {
             useInter(600); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(ink)
-            includeFontPadding = false; gravity = Gravity.CENTER; maxLines = 1
+            includeFontPadding = false; gravity = Gravity.START or Gravity.CENTER_VERTICAL; maxLines = 1
+            setPadding(dp(12), 0, dp(4), 0)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             visibility = GONE
         }
-        well.addView(speakText, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        well.addView(speakText, FrameLayout.LayoutParams(-1, -1, Gravity.START or Gravity.CENTER_VERTICAL))
         addView(well, LayoutParams(-1, pill, Gravity.CENTER_VERTICAL))
 
         cancelKey.apply {
@@ -500,6 +502,7 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         val allowed = open && idle && !choosing && !compact
         if (drawerOpen == allowed) return
         drawerOpen = allowed
+        if (allowed) ime.dismissStripMessage()
         sideMenuFace.background = if (drawerOpen) shape(key, pill / 2f) else pressable(android.graphics.Color.TRANSPARENT)
         drawerRow.animate().cancel()
         if (allowed) {
@@ -572,8 +575,14 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
             val fix = slot?.kind == Suggestion.Kind.Fix
             val emoji = slot?.kind == Suggestion.Kind.Emoji
             if (fix) chip = i
+            val frequent = s.isNotEmpty() && !typed && !fix && !emoji && MonthlyWords.isFrequent(context, s)
             this.words[i].text = if (typed) context.getString(R.string.keyboard_literal, s) else s
-            this.words[i].background = if (fix) shape(key, dp(15).toFloat()) else null
+            this.words[i].setTextColor(if (frequent) color(R.color.frequent_word) else ink)
+            this.words[i].background = when {
+                fix -> shape(key, dp(15).toFloat())
+                frequent -> shape(R.color.frequent_background, dp(15).toFloat())
+                else -> null
+            }
             slotViews[i].contentDescription = when {
                 s.isEmpty() -> null
                 typed -> context.getString(R.string.keyboard_keep, s)

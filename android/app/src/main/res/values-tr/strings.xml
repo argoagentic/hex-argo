@@ -125,7 +125,7 @@
     <string name="settings_test_keyboard">Klavyeyi test et…</string>
     <string name="settings_privacy_line">Sesiniz ve sözleriniz bu telefonda kalır</string>
     <!-- Hex ArgoA Preview has its own copy, with its update check (src/preview/res/values-tr): edit both. -->
-    <string name="settings_privacy_detail">Hex ArgoA konuşmayı bu telefonda metne dönüştürür; sesinizi veya klavyesiyle yazdıklarınızı asla yüklemez. Tuş vuruşlarını ya da dökümleri saklamaz.</string>
+    <string name="settings_privacy_detail">Hex ArgoA konuşmayı bu telefonda metne çevirir ve sesinizi veya klavyenizle yazdıklarınızı yüklemez. Sayaçlar ve en fazla 30 günlük kelimeler ile kelime çiftleri önerileri sıralamak ve mesaj seçmek için telefonda kalır; alan adları, pano içeriği veya dökümler saklanmaz.</string>
     <string name="settings_privacy_labs">Bazı Labs özellikleri, yalnızca siz açtığınızda bu telefonda bir şeyler saklar ve bunları asla göndermez:</string>
     <string name="settings_privacy_lab_fixes">Dikte ettikten sonra düzelttiğiniz kelime çiftleri. Labs\'taki “Hex ArgoA\'in öğrendiklerini sil” bunları kaldırır.</string>
     <string name="settings_privacy_lab_touch">Her tuşa dokunduğunuz yerin ortalaması. Labs\'taki “Hex ArgoA\'in öğrendiklerini sil” bunu kaldırır.</string>
@@ -461,5 +461,6 @@
     <string name="quick_hint">Konuşun, sonra Dikteyi bitir\'e dokunun</string>
     <string name="quick_copied">Kopyalandı. Yazdığınız yere yapıştırın.</string>
     <string name="quick_close">Kapat</string>
-    <string name="settings_privacy_stats">İstatistik yalnızca sayıları ve süreleri saklar: klavye açılışları, yazılan ve dikte edilen karakter ve kelimeler, etkin yazma süresi, dikte süresi ve önbelleğe alınan sürüm indirme sayısı. Metin, pano içeriği veya alan adlarını asla saklamaz. İstatistikler klavye menüsünden sıfırlanabilir. GitHub indirme sayısı isteği sizinle ilgili veri göndermez.</string>
+    <string name="settings_privacy_stats">İstatistik sayıları ve süreleri saklar: klavye açılışları, yazılan ve dikte edilen karakter ve kelimeler, etkin yazma süresi, dikte süresi ve önbelleğe alınan sürüm indirme sayısı. İstatistikler klavye menüsünden sıfırlanabilir. GitHub indirme sayısı isteği sizinle ilgili veri göndermez.</string>
+    <string name="settings_privacy_words">Hex ArgoA son 30 gün için yazdığınız ve dikte ettiğiniz kelimeleri ve kelime çiftlerini önerileri sıralamak, sık kullanılan kelimeleri vurgulamak ve bağlamsal mesajları seçmek için telefonda saklar. Parola alanları ve öğrenmeyen alanlar hariçtir. İstatistikleri sıfırla bunları siler.</string>
 </resources>

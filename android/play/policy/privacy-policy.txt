@@ -14,9 +14,15 @@ Clipboard history
 
 When Clipboard history is on, Hex ArgoA keeps the texts you copy in the app's no-backup folder so the keyboard can offer them. It skips clips marked sensitive, Hex ArgoA's own copies, copies made in password or no-learning fields, and text longer than 10,000 characters. You can set how many recent texts are kept and turn the feature off in Settings or Labs; turning it off deletes the kept texts.
 
-Statistics
+Statistics and contextual words
 
-The keyboard menu's Statistics screen keeps counters only on the phone: keyboard openings, typed and dictated characters and words, active typing time, dictation time and the time saved estimate. It never stores text, clipboard content, field names or transcripts. The estimate is approximate and compares your average typing speed with dictation time. Reset statistics in the keyboard menu. The screen also shows the latest release's APK download count from the public GitHub API, cached for one day; that request sends no account or usage data, though GitHub sees your internet address.
+The keyboard menu's Statistics screen keeps counters and durations on the phone: keyboard openings, typed and dictated characters and words, active typing time, dictation time and the time saved estimate. The estimate is approximate and compares your average typing speed with dictation time. Reset statistics in the keyboard menu. The screen also shows the latest release's APK download count from the public GitHub API, cached for one day; that request sends no account or usage data, though GitHub sees your internet address.
+
+For up to 30 days Hex ArgoA also keeps the words and word pairs you type or dictate on this phone. It uses them to rank suggestions by context, highlight frequent words and choose contextual messages. Password fields and fields that ask not to be learned from are excluded. Field names, clipboard content and transcripts are never stored. Reset statistics deletes these words and pairs.
+
+Messages
+
+Hex ArgoA reads message.json from the latest GitHub release. It shows a message in the keyboard strip on the first and every tenth keyboard opening per day and in the keyboard menu's Message page. A main message overrides contextual messages; contextual messages check date, app version, language and words from the local 30-day statistics. Tapping a message opens its link in the browser. Links use the project's redirect service at argoagentic.com: the request carries only the message ID and Cloudflare sees your internet address and browser headers. No account, advertising ID or typed text is sent.
 
 Feedback and links
 

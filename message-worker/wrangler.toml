@@ -1,0 +1,18 @@
+name = "hex-argo-message-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+account_id = "3f2731ea4e1a8d2139d093dfe4aa9b49"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "argoagentic.com/m/*"
+zone_name = "argoagentic.com"
+
+[vars]
+MESSAGE_URL = "https://github.com/argoagentic/hex-argo/releases/latest/download/message.json"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hex-argo-messages"
+database_id = "241057d7-2bfd-4aa9-bb35-b798e2d73654"
