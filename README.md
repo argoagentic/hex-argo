@@ -27,13 +27,13 @@ You can also check the container manually:
 
 ## Quick start for Android
 
-1. Download `hex-argo-android-0.2.17.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
+1. Download `hex-argo-android-0.2.18.apk` from [Releases](https://github.com/argoagentic/hex-argo/releases/latest) and open it on the phone (Android 12 or later, arm64). Allow installation from this source when Android asks.
 2. Open Hex and enable the Hex keyboard in Android input settings; switch to it with the globe key. Open Settings → Keyboard → Download spelling model and choose the Russian model (about 135 MB) or the English model (about 91 MB); each is downloaded once and works offline. `✨` picks the model by the keyboard language and offers the matching download if it is missing.
 3. Pick a GigaAM v4 model for Russian dictation in Settings → Dictation → GigaAM v4: Full F16 for flagship phones, Balanced Q8_0 (default), Q6_K, Q5_K_M, or Light Q4_K_M for weak phones. Each row shows its quality, size and memory needs; download it and tap Use.
 4. Fix text:
    - select text in an input field, tap `✨` in the keyboard strip, check the corrected text and tap `Insert text` / «Вставить текст»;
    - tap `📋` in the strip: with one kept text it inserts immediately, otherwise it opens the last copied texts (10 by default; Settings → Keyboard → Clipboard history depth changes the count) and a tap inserts one at the cursor;
-   - tap the donut button `Donuts` beside `📋` to open `https://boosty.to/argoagentic`; the Hex key's menu is labelled `...`, and the keyboard hint reads `Tap the hexagon` / «Нажми гексагон»; the in-app mark shows the sailboat in a hexagon; from 25 December to 8 January the keyboard strip has a New Year garland, a star on the hexagon and one short snowfall per day;
+   - the left hexagon opens a sliding tools drawer with `✨` text check, clipboard history, the `Donuts` button (opens `https://boosty.to/argoagentic`) and the `...` menu; the right button is the microphone for dictation; the keyboard hint reads `Tap the hexagon` / «Нажми гексагон»; the in-app mark shows the sailboat in a hexagon; from 25 December to 8 January the keyboard strip has a New Year garland and one short snowfall per day;
    - open Settings → Text check to paste or type text, fix it and copy the result;
    - share text to Hex ArgoA through Android's share sheet, or choose `Fix spelling` in the text selection menu of apps that support Android's text actions.
 
@@ -106,13 +106,13 @@ Original project: [anomalyco/hex](https://github.com/anomalyco/hex/).
 
 ## Быстрый старт для Android
 
-1. Скачайте `hex-argo-android-0.2.17.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
+1. Скачайте `hex-argo-android-0.2.18.apk` в разделе [Releases](https://github.com/argoagentic/hex-argo/releases/latest) и откройте на телефоне (Android 12 или новее, arm64). Разрешите установку из этого источника, когда Android спросит.
 2. Откройте Hex, включите клавиатуру Hex в настройках ввода Android и выберите её кнопкой глобуса. Откройте «Настройки → Клавиатура → Загрузить модель для проверки орфографии» и выберите русскую модель (около 135 МБ) или английскую (около 91 МБ); каждая скачивается один раз и работает без интернета. Кнопка `✨` выбирает модель по языку клавиатуры и предлагает скачать нужную, если её нет.
 3. Выберите модель GigaAM v4 для русской диктовки в «Настройки → Диктовка → GigaAM v4»: полная F16 для флагманов, сбалансированная Q8_0 (по умолчанию), Q6_K, Q5_K_M или лёгкая Q4_K_M для слабых телефонов. В каждой строке указаны качество, размер и требования к памяти; скачайте модель и нажмите «Выбрать».
 4. Исправление текста:
    - выделите текст в поле ввода, нажмите `✨` в полосе клавиатуры, проверьте исправление и нажмите «Вставить текст»;
    - нажмите `📋` в полосе клавиатуры: если в истории один текст, он вставится сразу; иначе откроются последние скопированные тексты (по умолчанию 10; «Настройки → Клавиатура → Глубина истории буфера» меняет число), и нажатие на нужный вставит его в позицию курсора;
-   - кнопка-пончик `Donuts` рядом с `📋` открывает `https://boosty.to/argoagentic`; меню клавиши Hex подписано `...`, подсказка над клавиатурой — «Нажми гексагон», а значок в приложении — парусник в гексагоне; с 25 декабря по 8 января на полосе клавиатуры появляется новогодняя гирлянда, звезда на гексагоне и один короткий снегопад в день;
+   - гексагон слева открывает выезжающую вправо панель: `✨` проверка текста, история буфера, кнопка `Donuts` (открывает `https://boosty.to/argoagentic`) и меню `...`; справа — микрофон для диктовки; подсказка над клавиатурой — «Нажми гексагон», значок в приложении — парусник в гексагоне; с 25 декабря по 8 января на полосе клавиатуры появляется новогодняя гирлянда и один короткий снегопад в день;
    - откройте «Настройки → Проверка текста», чтобы вставить или ввести текст, исправить его и скопировать результат;
    - отправьте текст в Hex ArgoA через «Поделиться» или выберите «Исправить» в меню выделения в приложениях, которые поддерживают системные действия с текстом.
 

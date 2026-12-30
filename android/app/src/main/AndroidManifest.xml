@@ -29,11 +29,13 @@
         </activity>
         <!-- Selected text action in other apps: checks Russian spelling and punctuation with the local model. -->
         <activity android:name=".textfix.TextFixActivity" android:exported="true" android:label="@string/text_fix_label"
+            android:icon="@drawable/hex_mark"
             android:theme="@style/HexApp" android:windowSoftInputMode="stateUnchanged|adjustNothing">
-            <intent-filter>
+            <intent-filter android:label="@string/text_fix_label" android:priority="1000">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
