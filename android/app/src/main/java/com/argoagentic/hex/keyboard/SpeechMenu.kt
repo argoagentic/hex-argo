@@ -181,7 +181,7 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
             plainRow(s(R.string.messages_empty))
             return
         }
-        row(message.text, s(R.string.messages_open)) { close(); ime.openMessageUrl(message.url) }
+        row(message.text, s(R.string.messages_open)) { close(); ime.openMessageUrl(message.linkFor()) }
     }
 
     private fun updateHomeRow() {

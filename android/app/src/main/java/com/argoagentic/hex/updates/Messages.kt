@@ -17,13 +17,20 @@ internal data class FeedMessage(
     val id: String, val text: String, val url: String,
     val words: List<String> = emptyList(), val from: String? = null, val to: String? = null,
     val minVersionCode: Int = 0, val lang: List<String> = emptyList(),
-)
+    val urls: Map<String, String> = emptyMap(),
+) {
+    /** Link for the device language: "ru" gets its own link, everyone else the default. */
+    fun linkFor(language: String = Locale.getDefault().language): String {
+        val code = language.lowercase(Locale.ROOT)
+        return urls[code] ?: urls["default"] ?: url
+    }
+}
 
 internal data class MessageFeed(val main: FeedMessage?, val context: List<FeedMessage>) {
-    /** Main overrides everything. Otherwise the best contextual message by keyword matches, then occurrences. */
+    /** Main overrides everything inside its date/version/language limits; otherwise the best contextual message. */
     fun select(today: LocalDate, versionCode: Int, language: String, matches: (List<String>) -> Pair<Int, Int>): FeedMessage? {
-        main?.let { return it }
         val lang = language.lowercase(Locale.ROOT)
+        main?.let { if (fits(it, today, versionCode, lang)) return it }
         val candidates = context.mapIndexedNotNull { index, m ->
             if (!fits(m, today, versionCode, lang)) return@mapIndexedNotNull null
             val score = if (m.words.isEmpty()) 1 to 0 else matches(m.words)
@@ -50,16 +57,33 @@ internal data class MessageFeed(val main: FeedMessage?, val context: List<FeedMe
     companion object {
         private val ID_RE = Regex("^[a-z0-9_-]{1,64}$")
 
+        private fun validUrl(value: String?): Boolean =
+            value != null && value.length <= 500 && value.startsWith("https://")
+
         private fun message(o: JSONObject): FeedMessage? {
             val id = o.optString("id")
             val text = o.optString("text").trim()
-            val url = o.optString("url").trim()
-            if (!ID_RE.matches(id) || text.isEmpty() || text.length > 300 || url.length > 500) return null
-            if (!url.startsWith("https://")) return null
+            if (!ID_RE.matches(id) || text.isEmpty() || text.length > 300) return null
+            val rawUrl = o.opt("url")
+            val urls: Map<String, String>
+            val url: String
+            if (rawUrl is JSONObject) {
+                val map = LinkedHashMap<String, String>()
+                for (key in rawUrl.keys()) {
+                    val value = rawUrl.optString(key).trim()
+                    if (validUrl(value)) map[key.lowercase(Locale.ROOT)] = value
+                }
+                url = map["default"] ?: map.values.firstOrNull() ?: return null
+                urls = map
+            } else if (rawUrl is String) {
+                val value = rawUrl.trim()
+                if (!validUrl(value)) return null
+                url = value; urls = emptyMap()
+            } else return null
             val words = o.optJSONArray("words")?.let { a -> (0 until minOf(a.length(), 32)).mapNotNull { a.optString(it).trim().takeIf(String::isNotEmpty) } }.orEmpty()
             val lang = o.optJSONArray("lang")?.let { a -> (0 until minOf(a.length(), 16)).mapNotNull { a.optString(it).trim().lowercase(Locale.ROOT).takeIf(String::isNotEmpty) } }.orEmpty()
             return FeedMessage(id, text, url, words, o.optString("from").takeIf { it.isNotBlank() },
-                o.optString("to").takeIf { it.isNotBlank() }, o.optInt("minVersionCode", 0), lang)
+                o.optString("to").takeIf { it.isNotBlank() }, o.optInt("minVersionCode", 0), lang, urls)
         }
 
         fun parse(text: String): MessageFeed? = runCatching {

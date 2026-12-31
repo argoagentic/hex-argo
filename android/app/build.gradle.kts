@@ -101,8 +101,8 @@ android {
         applicationId = "com.argoagentic.hex"
         minSdk = 31
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.2.22"
+        versionCode = 23
+        versionName = "0.2.23"
         // Labs › Diagnostics: Hex ArgoA Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
         buildConfigField("String", "UPDATE_CHANNEL", "\"https://github.com/argoagentic/hex-argo/releases/latest/download/update.json\"")

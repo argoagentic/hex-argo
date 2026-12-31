@@ -39,6 +39,25 @@ class MessagesTest {
         assertEquals("ad", picked?.id)
     }
 
+    @Test fun mainMessageHonoursItsDateRangeAndFallsBackToContext() {
+        val main = FeedMessage("main", "text", "https://argoagentic.com/m/new-year",
+            from = "2026-12-30", to = "2027-01-08",
+            urls = mapOf("ru" to "https://argoagentic.com/m/new-year?lang=ru", "default" to "https://argoagentic.com/m/new-year?lang=en"))
+        val feed = MessageFeed(main, listOf(m("ad", words = listOf("boosty"))))
+        assertEquals("main", feed.select(LocalDate.of(2026, 12, 30), 23, "ru") { 1 to 1 }?.id)
+        assertEquals("main", feed.select(LocalDate.of(2027, 1, 8), 23, "en") { 1 to 1 }?.id)
+        assertEquals("ad", feed.select(LocalDate.of(2027, 1, 9), 23, "ru") { 1 to 1 }?.id)
+        assertNull(feed.select(LocalDate.of(2026, 12, 29), 23, "ru") { 0 to 0 })
+    }
+
+    @Test fun linkForUsesRussianOrDefaultLink() {
+        val message = FeedMessage("new-year", "text", "https://argoagentic.com/m/new-year",
+            urls = mapOf("ru" to "https://argoagentic.com/m/new-year?lang=ru", "default" to "https://argoagentic.com/m/new-year?lang=en"))
+        assertEquals("https://argoagentic.com/m/new-year?lang=ru", message.linkFor("ru"))
+        assertEquals("https://argoagentic.com/m/new-year?lang=en", message.linkFor("en"))
+        assertEquals("https://argoagentic.com/m/new-year?lang=en", message.linkFor("de"))
+    }
+
     @Test fun bestContextMessageWinsByDistinctMatchesThenOccurrences() {
         val feed = MessageFeed(null, listOf(m("one", words = listOf("a", "b")), m("two", words = listOf("a"))))
         val picked = feed.select(LocalDate.of(2026, 12, 30), 21, "ru") { words -> if (words.size == 2) 2 to 2 else 1 to 9 }

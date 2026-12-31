@@ -756,7 +756,7 @@ class HexKeyboard : InputMethodService() {
     /** A scheduled message from message.json in the strip; tapped opens its counted link. */
     private fun showStripMessage(message: FeedMessage) {
         val notice = StripNotice(message.text, getString(R.string.keyboard_note_dismiss),
-            tap = { dismissStripMessage(); openMessageUrl(message.url) },
+            tap = { dismissStripMessage(); openMessageUrl(message.linkFor()) },
             dismiss = { dismissStripMessage() })
         messageNotice = notice
         view?.notice(notice)

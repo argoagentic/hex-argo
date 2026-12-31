@@ -18,7 +18,13 @@ export default {
       return new Response("Message service unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
     }
 
-    const target = data?.targets?.[id];
+    const entry = data?.targets?.[id];
+    const lang = (url.searchParams.get("lang") ?? "").trim().toLowerCase();
+    const target = typeof entry === "string"
+      ? entry
+      : entry && typeof entry === "object"
+        ? (typeof entry[lang] === "string" ? entry[lang] : entry.default)
+        : null;
     if (typeof target !== "string") return new Response("Not found", { status: 404 });
 
     let dest;
